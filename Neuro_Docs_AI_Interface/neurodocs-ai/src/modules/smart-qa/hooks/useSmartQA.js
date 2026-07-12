@@ -175,6 +175,20 @@ export default function useSmartQA(activeSlug) {
     return newConversation;
   }, [createConversation]);
 
+  const deleteConversation = useCallback((conversationId) => {
+    setConversations((current) =>
+      current.filter((conversation) => conversation.id !== conversationId),
+    );
+
+    setInputDrafts((current) => {
+      const next = { ...current };
+      delete next[conversationId];
+      return next;
+    });
+
+    setSelectedMessageId(null);
+  }, []);
+
   const sendMessage = useCallback(
     async (content) => {
       const trimmed = content.trim();
@@ -280,6 +294,7 @@ export default function useSmartQA(activeSlug) {
     isSourcesLoading,
     setSelectedMessageId,
     startNewConversation,
+    deleteConversation,
     sendMessage,
     addFilesFromList,
     addUrlSource,

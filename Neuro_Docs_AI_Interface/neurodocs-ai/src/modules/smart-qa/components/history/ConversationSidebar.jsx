@@ -7,6 +7,7 @@ export default function ConversationSidebar({
   activeConversationId,
   onSelectConversation,
   onNewConversation,
+  onDeleteConversation,
   isOpen,
   onClose,
 }) {
@@ -75,6 +76,7 @@ export default function ConversationSidebar({
                   onSelectConversation(id);
                   onClose?.();
                 }}
+                onDelete={onDeleteConversation}
               />
             ))
           )}

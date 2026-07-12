@@ -29,7 +29,7 @@ export default function SmartQAWorkspace({
   }, [messages, isThinking]);
 
   return (
-    <section className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-light-border bg-light-bg-card shadow-[0_4px_20px_var(--tw-shadow-color)] shadow-light-shadow dark:border-dark-border dark:bg-dark-bg-card dark:shadow-dark-shadow">
+    <section className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden">
       <div
         ref={scrollRef}
         className="smart-qa-scroll min-h-0 flex-1 overflow-y-auto"
@@ -43,7 +43,7 @@ export default function SmartQAWorkspace({
           embedded
         />
 
-        <div className="border-t border-light-border px-4 py-6 sm:px-6 dark:border-dark-border">
+        <div className="px-4 py-6 sm:px-6">
           {!hasMessages && !isThinking ? (
             <ChatEmptyState onSuggestedQuestion={onSendMessage} />
           ) : (

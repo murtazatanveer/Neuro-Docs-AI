@@ -18,7 +18,7 @@ export default function ChatInput({
       onSubmit={handleSubmit}
       className={`shrink-0 border-t border-light-border p-4 dark:border-dark-border ${
         embedded
-          ? "bg-light-bg-card dark:bg-dark-bg-card"
+          ? "bg-light-bg-page dark:bg-dark-bg-page"
           : "bg-light-bg-page dark:bg-dark-bg-page"
       }`}
     >

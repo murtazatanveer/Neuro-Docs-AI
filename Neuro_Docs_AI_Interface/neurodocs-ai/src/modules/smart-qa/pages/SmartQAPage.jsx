@@ -25,6 +25,7 @@ export default function SmartQAPage() {
     isSourcesLoading,
     setSelectedMessageId,
     startNewConversation,
+    deleteConversation,
     sendMessage,
     addFilesFromList,
     addUrlSource,
@@ -47,7 +48,9 @@ export default function SmartQAPage() {
   }, [chatTopic, conversations, navigate]);
 
   const handleSelectConversation = (conversationId) => {
-    const conversation = conversations.find((item) => item.id === conversationId);
+    const conversation = conversations.find(
+      (item) => item.id === conversationId,
+    );
 
     if (conversation) {
       setSelectedMessageId(null);
@@ -60,6 +63,17 @@ export default function SmartQAPage() {
     setSelectedMessageId(null);
     navigate(`/smart-qa/${conversation.slug}`);
     setIsHistoryOpen(false);
+  };
+
+  const handleDeleteConversation = (conversationId) => {
+    const isActiveConversation = activeConversation?.id === conversationId;
+
+    deleteConversation(conversationId);
+
+    if (isActiveConversation) {
+      setSelectedMessageId(null);
+      navigate("/smart-qa", { replace: true });
+    }
   };
 
   const handleSendMessage = async (content) => {
@@ -83,6 +97,7 @@ export default function SmartQAPage() {
         activeConversationId={activeConversation?.id ?? null}
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
+        onDeleteConversation={handleDeleteConversation}
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
       />

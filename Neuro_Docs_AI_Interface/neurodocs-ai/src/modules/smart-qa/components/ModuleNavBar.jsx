@@ -5,7 +5,6 @@ import {
   Menu,
   MessageSquareText,
   Mic,
-  PanelRightOpen,
   X,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
@@ -21,17 +20,23 @@ const MODULES = [
     id: "similarity",
     label: "Document Similarity",
     icon: GitCompare,
-    href: null,
+    href: "/documents-similarity",
   },
   {
     id: "interview",
     label: "Mock Interview",
     icon: Mic,
-    href: null,
+    href: "/mock-interview",
   },
 ];
 
-function ModuleIcon({ module, isActive, disabled, compact = false }) {
+function ModuleIcon({
+  module,
+  isActive,
+  disabled,
+  mobile = false,
+  onNavigate,
+}) {
   const Icon = module.icon;
 
   const boxClasses = isActive
@@ -46,7 +51,9 @@ function ModuleIcon({ module, isActive, disabled, compact = false }) {
 
   const content = (
     <div
-      className={`flex h-[72px] w-[132px] flex-col items-center justify-center gap-2 rounded-2xl px-3 py-2.5 transition-all duration-200 ${itemClasses}`}
+      className={`flex flex-col items-center justify-center gap-2 rounded-2xl px-2 py-2.5 transition-all duration-200 ${itemClasses} ${
+        mobile ? "h-[88px] w-full min-w-0" : "h-[72px] w-[132px]"
+      }`}
     >
       <div
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${boxClasses}`}
@@ -54,20 +61,24 @@ function ModuleIcon({ module, isActive, disabled, compact = false }) {
         <Icon size={18} aria-hidden="true" />
       </div>
       <p
-        className={`text-center text-[11px] font-semibold leading-tight ${
+        className={`w-full text-center text-[10px] font-semibold leading-tight sm:text-[11px] ${
           isActive
             ? "text-primary-accent"
             : "text-light-text-primary dark:text-dark-text-primary"
-        } ${compact ? "line-clamp-2" : ""}`}
+        } ${mobile ? "line-clamp-2 px-1" : ""}`}
       >
         {module.label}
       </p>
     </div>
   );
 
-  if (disabled || !module.href) {
+  if (disabled) {
     return (
-      <div aria-disabled="true" title={`${module.label} — coming soon`}>
+      <div
+        aria-disabled="true"
+        title={`${module.label} — coming soon`}
+        className="min-w-0"
+      >
         {content}
       </div>
     );
@@ -76,8 +87,9 @@ function ModuleIcon({ module, isActive, disabled, compact = false }) {
   return (
     <Link
       to={module.href}
-      className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-accent/40 rounded-2xl"
+      className="min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-accent/40"
       aria-current={isActive ? "page" : undefined}
+      onClick={onNavigate}
     >
       {content}
     </Link>
@@ -91,20 +103,33 @@ export default function ModuleNavBar({
 }) {
   const location = useLocation();
   const [isModulesOpen, setIsModulesOpen] = useState(false);
+
   const isSmartQAActive = location.pathname.startsWith("/smart-qa");
+  const isSimilarityActive = location.pathname.startsWith(
+    "/documents-similarity",
+  );
+  const isInterviewActive = location.pathname.startsWith("/mock-interview");
+
+  const handleNavigate = () => {
+    setIsModulesOpen(false);
+  };
 
   return (
-    <header className="relative shrink-0 border-b border-light-border bg-light-bg-page/95 backdrop-blur-sm dark:border-dark-border dark:bg-dark-bg-page/95">
+    <header className="relative z-20 shrink-0 border-b border-light-border bg-light-bg-page dark:border-dark-border dark:bg-dark-bg-page">
       <div className="flex items-center gap-2 px-3 py-3 sm:px-4">
-        <button
-          type="button"
-          onClick={onOpenSidebar}
-          aria-label="Open conversations menu"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-light-border bg-light-bg-card text-light-text-primary transition-all duration-200 hover:border-primary-accent/40 hover:bg-light-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-accent/40 lg:hidden dark:border-dark-border dark:bg-dark-bg-card dark:text-dark-text-primary dark:hover:bg-dark-hover"
-        >
-          <Menu size={20} aria-hidden="true" />
-        </button>
+        {/* --- Mobile Hamburger Menu (ONLY for Smart Q&A) --- */}
+        {isSmartQAActive && (
+          <button
+            type="button"
+            onClick={onOpenSidebar}
+            aria-label="Open conversations menu"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-light-border bg-light-bg-card text-light-text-primary transition-all duration-200 hover:border-primary-accent/40 hover:bg-light-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-accent/40 lg:hidden dark:border-dark-border dark:bg-dark-bg-card dark:text-dark-text-primary dark:hover:bg-dark-hover"
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+        )}
 
+        {/* --- Mobile Module Menu Toggle (Always visible on mobile) --- */}
         <button
           type="button"
           onClick={() => setIsModulesOpen((current) => !current)}
@@ -119,6 +144,7 @@ export default function ModuleNavBar({
           )}
         </button>
 
+        {/* --- Desktop Module Navigation (Perfectly Centered) --- */}
         <nav
           aria-label="NeuroDocs AI modules"
           className="hidden min-w-0 flex-1 items-center justify-center gap-3 lg:flex"
@@ -127,40 +153,39 @@ export default function ModuleNavBar({
             <ModuleIcon
               key={module.id}
               module={module}
-              isActive={module.id === "smart-qa" && isSmartQAActive}
-              disabled={module.id !== "smart-qa"}
+              isActive={
+                (module.id === "smart-qa" && isSmartQAActive) ||
+                (module.id === "similarity" && isSimilarityActive) ||
+                (module.id === "interview" && isInterviewActive)
+              }
+              disabled={false}
+              onNavigate={handleNavigate}
             />
           ))}
         </nav>
 
-        <div className="flex-1 lg:hidden" />
-
-        {showSourcesButton && (
-          <button
-            type="button"
-            onClick={onOpenSources}
-            aria-label="Open sources panel"
-            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-light-border bg-light-bg-card px-3 text-sm font-medium text-light-text-primary transition-all duration-200 hover:border-primary-accent/40 hover:bg-light-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-accent/40 xl:hidden dark:border-dark-border dark:bg-dark-bg-card dark:text-dark-text-primary dark:hover:bg-dark-hover"
-          >
-            <PanelRightOpen size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">Sources</span>
-          </button>
-        )}
+        {/* --- Right side spacer is gone, Sources button is gone --- */}
       </div>
 
+      {/* --- Mobile Dropdown Menu --- */}
       {isModulesOpen && (
-        <div className="border-t border-light-border px-3 py-3 lg:hidden dark:border-dark-border">
+        <div className="overflow-visible border-t border-light-border px-3 py-4 lg:hidden dark:border-dark-border">
           <nav
             aria-label="NeuroDocs AI modules"
-            className="flex items-center justify-center gap-3"
+            className="mx-auto grid w-full max-w-lg grid-cols-3 gap-2 sm:gap-3"
           >
             {MODULES.map((module) => (
               <ModuleIcon
                 key={module.id}
                 module={module}
-                isActive={module.id === "smart-qa" && isSmartQAActive}
-                disabled={module.id !== "smart-qa"}
-                compact
+                isActive={
+                  (module.id === "smart-qa" && isSmartQAActive) ||
+                  (module.id === "similarity" && isSimilarityActive) ||
+                  (module.id === "interview" && isInterviewActive)
+                }
+                disabled={false}
+                mobile
+                onNavigate={handleNavigate}
               />
             ))}
           </nav>
