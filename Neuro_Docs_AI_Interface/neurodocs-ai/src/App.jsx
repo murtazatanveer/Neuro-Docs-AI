@@ -4,7 +4,7 @@ import SignUpPage from "./auth/pages/SignUpPage";
 import SmartQAPage from "./modules/smart-qa/pages/SmartQAPage";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import DocumentSimilarity from "./modules/DocumentSimilarity/DocumentSimilarity";
-import MockInterviewPage from "./modules/mock-interview/pages/MockInterviewPage";
+import MockInterviewPage from "./modules/mock-interview/MockInterviewPage";
 
 export default function App() {
   return (
