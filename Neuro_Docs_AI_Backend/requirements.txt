@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic-settings
+python-dotenv
+google-genai
+pinecone
+firebase-admin
+google-cloud-firestore
+langchain-text-splitters
+pypdf
+docx2txt

@@ -1,0 +1,408 @@
+@import "tailwindcss";
+
+/* ============================================================
+   NeuroDocs AI — Design Tokens
+   Brand: Forest Brew #1D2E1B · Supportive Green #468432
+          Tea Mist #C8D2A6 · Error #FF3F33 · Success #FFDE42
+   ============================================================ */
+@theme {
+  /* ---------- Primary (Supportive Green) — actions & highlights ---------- */
+  --color-primary: #468432;
+  --color-primary-dark: #356826; /* hover / pressed shade of primary */
+  --color-primary-light: #5f9c49;
+  --color-primary-fade: #eef3e3; /* very light tinted surface */
+
+  /* ---------- Forest Brew — major / anchoring elements ---------- */
+  --color-forest: #1d2e1b;
+  --color-forest-700: #2c4429;
+  --color-forest-600: #3a5836;
+
+  /* ---------- Tea Mist — surfaces, accents, borders ---------- */
+  --color-tea-50: #f8faf1;
+  --color-tea-100: #eff3e1;
+  --color-tea-200: #e2e9cc;
+  --color-tea-300: #c8d2a6; /* brand Tea Mist */
+  --color-tea-400: #aebb88;
+
+  /* ---------- Secondary (kept for other screens) ---------- */
+  --color-secondary: #5f9c49;
+  --color-secondary-light: #c8d2a6;
+
+  /* ---------- Neutrals (slightly green-tinted to sit with the brand) ---------- */
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* ---------- Backgrounds ---------- */
+  --color-bg: #ffffff;
+  --color-bg-light: #f8faf3;
+  --color-bg-gray: #f0f3e6;
+
+  /* ---------- Text ---------- */
+  --color-text-primary: #1a2418;
+  --color-text-secondary: #556051;
+  --color-text-light: #8a9485;
+  --color-text-white: #ffffff;
+
+  /* ---------- Borders ---------- */
+  --color-border-default: #e3e8d6;
+  --color-border-focused: #468432;
+  --color-border-error: #ff3f33;
+
+  /* ---------- Status ---------- */
+  --color-success: #ffde42;
+  --color-error: #ff3f33;
+  --color-error-dark: #d42a1f; /* for small error text (better contrast) */
+  --color-warning: #ff9500;
+  --color-info: #007aff;
+
+  /* ---------- UI ---------- */
+  --color-card: #ffffff;
+  --color-input: #ffffff;
+  --color-disabled-bg: #e2e9cc;
+  --color-disabled-text: #8a9485;
+
+  /* ---------- Skeleton ---------- */
+  --color-skeleton: #e2e9cc;
+  --color-skeleton-highlight: #c8d2a6;
+
+  /* ---------- Overlays ---------- */
+  --color-overlay: rgba(29, 46, 27, 0.45);
+  --color-overlay-light: rgba(70, 132, 50, 0.06);
+
+  /* ---------- Typography ---------- */
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* ---------- Radius ---------- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+
+  /* ---------- Brand shadows (forest-tinted) ---------- */
+  --shadow-brand-sm: 0 1px 3px rgba(29, 46, 27, 0.08);
+  --shadow-brand-md: 0 4px 12px rgba(29, 46, 27, 0.1);
+  --shadow-brand-lg: 0 12px 32px rgba(29, 46, 27, 0.18);
+
+  /* ---------- Sidebar ---------- */
+  --color-sidebar: #f8faf1;
+  --color-sidebar-hover: #eff3e1;
+  --color-sidebar-border: #e3e8d6;
+
+  /* ---------- Animations ---------- */
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-scale-in: scale-in 0.18s ease-out both;
+  --animate-dropdown: dropdown 0.16s ease-out both;
+  --animate-msg-in: fade-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes dropdown {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Focus ring in brand color */
+*:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Custom scrollbar (subtle, brand-tinted) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-tea-300);
+  border-radius: 999px;
+  border: 2px solid var(--color-bg);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-tea-400);
+}
+
+/* Hide scrollbar utility (horizontal chip rows) */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes loading-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(150%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.animate-loading-bar {
+  animation: loading-bar 1.4s ease-in-out infinite;
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes dropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes shimmer {
+  /* ← add this */
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ============================================================
+   Markdown content inside assistant bubbles
+   ============================================================ */
+.markdown-content {
+  font-size: 0.875rem; /* text-sm */
+  line-height: 1.6;
+}
+
+.markdown-content > * + * {
+  margin-top: 0.75rem; /* space between blocks */
+}
+
+.markdown-content p {
+  margin: 0;
+}
+
+.markdown-content strong {
+  font-weight: 600;
+  color: var(--color-primary-dark);
+}
+
+.markdown-content em {
+  font-style: italic;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.markdown-content ul {
+  list-style: disc;
+}
+
+.markdown-content ol {
+  list-style: decimal;
+}
+
+.markdown-content li {
+  margin-top: 0.25rem;
+}
+
+.markdown-content li::marker {
+  color: var(--color-primary);
+}
+
+.markdown-content a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.markdown-content a:hover {
+  color: var(--color-primary-dark);
+}
+
+.markdown-content code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  background: var(--color-bg-gray);
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+}
+
+.markdown-content pre {
+  background: var(--color-bg-gray);
+  border: 1px solid var(--color-border-default);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+}
+
+.markdown-content pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3 {
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  margin: 0;
+}
+
+.markdown-content h1 {
+  font-size: 1.125rem;
+}
+.markdown-content h2 {
+  font-size: 1rem;
+}
+.markdown-content h3 {
+  font-size: 0.9375rem;
+}
+
+.markdown-content blockquote {
+  border-left: 3px solid var(--color-primary);
+  padding-left: 0.75rem;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.markdown-content hr {
+  border: none;
+  border-top: 1px solid var(--color-border-default);
+  margin: 0.75rem 0;
+}
+
+.markdown-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.markdown-content th,
+.markdown-content td {
+  border: 1px solid var(--color-border-default);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+
+.markdown-content th {
+  background: var(--color-bg-gray);
+  font-weight: 600;
+}
