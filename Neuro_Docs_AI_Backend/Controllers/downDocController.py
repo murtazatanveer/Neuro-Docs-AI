@@ -1,4 +1,3 @@
-
 import traceback
 from urllib.parse import quote
 
@@ -9,7 +8,6 @@ from Utils.responceHelper import errorResponse
 
 
 async def handleDownDoc(docId: str, userId: str):
-    """Download a document and return its bytes with the original filename."""
     try:
         result = await downloadDocument(docId=docId, userId=userId)
     except ValueError as e:

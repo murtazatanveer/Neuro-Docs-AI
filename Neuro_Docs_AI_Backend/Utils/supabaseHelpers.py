@@ -1,7 +1,3 @@
-"""
-Supabase Storage helpers — async.
-"""
-
 from Configuration.supabase_client import getSupabase
 from Configuration.config import settings
 
@@ -33,6 +29,5 @@ async def downloadFile(storagePath: str) -> bytes:
 
 
 async def deleteFile(storagePath: str) -> None:
-    """Delete a file at an explicit storage path."""
     supabase = await getSupabase()
     await supabase.storage.from_(settings.supabase_bucket).remove([storagePath])

@@ -4,22 +4,20 @@ import uuid
 
 from google.cloud import firestore
 
-from Configuration.chunking import process_document
-from Configuration.embedding import embedBatch
+from Utils.chunking import process_document
+from Utils.embedding import embedBatch
+from Utils.firestoreHelpers import addDoc, getDoc,updateDoc
+from Utils.ingestHelper import runIngestPipeline
+
 from Configuration.creating_index import getIndex
 from Configuration.config import settings
 from Configuration.gemini_client import gemini_client
 
-from Utils.firestoreHelpers import addDoc, getDoc,updateDoc
-from Utils.supabaseHelpers import setDoc, deleteFile
-from Utils.namespaceUtils import buildNamespace
 from Prompts.routeSelectorPrompt import createQueryRoutingPrompt
 from Prompts.createRagPrompt import createRagPrompt
 
 
-# INGEST — /set-doc
 async def ingestDocument(fileBytes: bytes, fileName: str, userId: str) -> dict:
-    
     # ── 1. Chunk ──
     parseResult = process_document(
         file_obj=io.BytesIO(fileBytes),
@@ -34,86 +32,21 @@ async def ingestDocument(fileBytes: bytes, fileName: str, userId: str) -> dict:
     # ── 2. Validate word count ──
     if totalWords > settings.max_total_words:
         raise ValueError(
-            f"Document is too long, {totalWords:,} words."
-            f"Maximum allowed words are {settings.max_total_words:,} words."
+            f"Document is too long, {totalWords:,} words. "
+            f"Maximum allowed words are {settings.max_total_words:,}."
         )
 
-    # ── 3. Embed ──
-    texts = [c["text"] for c in chunks]
-    vectors = await embedBatch(texts, task_type="RETRIEVAL_DOCUMENT")
+    # ── 3. Delegate to shared pipeline ──
+    result = await runIngestPipeline(
+        fileBytes=fileBytes,
+        fileName=fileName,
+        userId=userId,
+        chunks=chunks,
+        totalWords=totalWords,
+        firestoreFields={"sourceType": "document"},
+    )
 
-    # ── 4. Identifiers ──
-    serialNo = str(uuid.uuid4())
-    namespace = buildNamespace(userId, serialNo)
-
-    # ── 5. Supabase upload (via helper) ──
-    try:
-        storagePath = await setDoc(userId, serialNo, fileBytes)
-    except Exception as e:
-        raise RuntimeError(f"Supabase upload failed: {e}")
-
-    # ── 6. Pinecone upsert ──
-    index = None
-    try:
-        index = await getIndex(len(vectors[0]))
-
-        records = [
-            {
-                "id": f"{fileName}::{chunks[i]['chunk_index']}",
-                "values": vectors[i],
-                "metadata": {
-                    "text": chunks[i]["text"],
-                    "source": chunks[i]["source"],
-                    "chunkIndex": chunks[i]["chunk_index"],
-                    "wordCount": chunks[i]["word_count"],
-                    "totalChunks": chunks[i]["total_chunks"],
-                },
-            }
-            for i in range(len(chunks))
-        ]
-
-        await index.upsert(vectors=records, namespace=namespace)
-    except Exception as e:
-        # Rollback: delete uploaded file via helper
-        try:
-            await deleteFile(storagePath)
-        except Exception:
-            pass
-        raise RuntimeError(f"Pinecone upsert failed: {e}")
-
-    # ── 7. Firestore (via helper) ──
-    try:
-        docId = await addDoc("Chats", {
-            "uid": userId,
-            "path": storagePath,
-            "namespace": namespace,
-            "fileName": fileName,
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        })
-    except Exception as e:
-        # Rollback: Supabase + Pinecone
-        try:
-            await deleteFile(storagePath)
-        except Exception:
-            pass
-        try:
-            if index is not None:
-                await index.delete(delete_all=True, namespace=namespace)
-        except Exception:
-            pass
-        raise RuntimeError(f"Firestore write failed: {e}")
-
-    return {
-        "fileName": fileName,
-        "serialNo": serialNo,
-        "storagePath": storagePath,
-        "namespace": namespace,
-        "fileSizeBytes": len(fileBytes),
-        "totalWords": totalWords,
-        "totalChunks": len(chunks),
-        "documentId": docId,
-    }
-
+    return result
 
 # ═══════════════════════════════════════════════════════════════
 # ROUTING — classify the user's query
@@ -213,8 +146,6 @@ async def answerPrompt(userPrompt: str, docId: str, userId: str) -> dict:
             "answer": answer,
             "routingQuery": routingQuery,
             "chunksUsed": 0,
-            "namespace": namespace,
-            "documentId": docId,
             "historyId": historyId,
         }
 
@@ -241,7 +172,5 @@ async def answerPrompt(userPrompt: str, docId: str, userId: str) -> dict:
         "answer": answer,
         "routingQuery": routingQuery,
         "chunksUsed": len(chunkTexts),
-        "namespace": namespace,
-        "documentId": docId,
         "historyId": historyId,
     }

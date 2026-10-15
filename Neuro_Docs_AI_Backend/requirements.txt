@@ -10,3 +10,7 @@ google-cloud-firestore
 langchain-text-splitters
 pypdf
 docx2txt
+curl_cffi
+beautifulsoup4
+html2text
+httpx

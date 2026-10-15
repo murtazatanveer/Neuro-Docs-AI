@@ -17,19 +17,19 @@ class Settings(BaseSettings):
     )
 
     # App
-    app_env: str 
-    log_level: str 
+    app_env: str
+    log_level: str
 
     # Gemini
     gemini_api_key: str
-    embedding_model: str 
-    llm_model: str 
+    embedding_model: str
+    llm_model: str
 
     # Pinecone
     pinecone_api_key: str
-    index_name: str 
-    cloud: str 
-    region: str 
+    index_name: str
+    cloud: str
+    region: str
 
     # Firebase
     firebase_project_id: str
@@ -45,8 +45,9 @@ class Settings(BaseSettings):
     supabase_bucket: str
 
     # Upload limits
-    max_file_size_bytes: int   
-    max_total_words: int               
+    max_file_size_bytes: int
+    max_total_words: int
+    max_chunks_per_website: int    
 
 
 @lru_cache

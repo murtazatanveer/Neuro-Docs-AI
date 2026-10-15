@@ -1,6 +1,3 @@
-"""
-Service: fetch chat history for a specific document.
-"""
 
 from Utils.firestoreHelpers import getDoc, queryDocs
 from Utils.timestampUtils import toIso

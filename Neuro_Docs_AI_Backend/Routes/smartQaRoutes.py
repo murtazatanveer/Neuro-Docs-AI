@@ -5,8 +5,10 @@ from Controllers.getChatsController import handleGetChats
 from Controllers.getChatHistoryController import handleGetChatHistory
 from Controllers.delDocController import handleDelDoc
 from Controllers.downDocController import handleDownDoc
+from Controllers.webLinkController import handleWebLink
 
 from Models.smartQaModels import PromptRequest
+from Models.smartQaModels import WebLinkRequest
 from Dependencies.verifyAuthToken import verifyToken
 
 
@@ -64,3 +66,11 @@ async def downDocRoute(
 ):
     userId = user["uid"]
     return await handleDownDoc(docId=docId, userId=userId)
+
+@router.post("/web-link")
+async def webLinkRoute(
+    request: WebLinkRequest,
+    user: dict = Depends(verifyToken),
+):
+    userId = user["uid"]
+    return await handleWebLink(request=request, userId=userId)

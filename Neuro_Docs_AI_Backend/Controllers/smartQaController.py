@@ -59,11 +59,6 @@ async def handleSetDoc(file: UploadFile, userId: str):
         message="Document Uploaded",
         displayUi=True,
         data={
-            "fileName": result["fileName"],
-            "serialNo": result["serialNo"],
-            "storagePath": result["storagePath"],
-            "namespace": result["namespace"],
-            "fileSizeBytes": result["fileSizeBytes"],
             "totalWords": result["totalWords"],
             "totalChunks": result["totalChunks"],
             "documentId": result["documentId"],
@@ -104,7 +99,6 @@ async def handlePrompt(docId: str, request: PromptRequest, userId: str):
             "answer": result["answer"],
             "routingQuery": result["routingQuery"],
             "chunksUsed": result["chunksUsed"],
-            "namespace": result["namespace"],
-            "documentId": result["documentId"],
+            "historyId":result["historyId"]
         },
     )

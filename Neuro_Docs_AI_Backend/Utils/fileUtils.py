@@ -1,9 +1,7 @@
 from pathlib import Path
-
 from fastapi import HTTPException, UploadFile
-
 from Configuration.config import settings     
-from Configuration.chunking import SUPPORTED_EXTENSIONS
+from Utils.chunking import SUPPORTED_EXTENSIONS
 
 
 def validateFile(file: UploadFile) -> None:

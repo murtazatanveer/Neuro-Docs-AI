@@ -1,6 +1,3 @@
-"""
-Service: fetch all chats for a user.
-"""
 
 from Utils.firestoreHelpers import queryDocs
 from Utils.timestampUtils import toIso

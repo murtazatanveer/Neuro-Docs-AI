@@ -1,4 +1,3 @@
-
 import io
 import re
 from pathlib import Path
@@ -9,14 +8,14 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
+# ═══════════════════════════════════════════════════════════════
 # STAGE 1: LOAD
+# ═══════════════════════════════════════════════════════════════
 def _load(file_obj, filename: str) -> str:
     ext = Path(filename).suffix.lower()
 
     if ext not in SUPPORTED_EXTENSIONS:
-        raise ValueError(
-           "File Format is not Supported"
-        )
+        raise ValueError("File Format is not Supported")
 
     try:
         file_obj.seek(0)
@@ -73,7 +72,9 @@ def _merge_headings(text: str, max_heading_words: int = 8) -> str:
     return "\n\n".join(m for m in merged if m)
 
 
+# ═══════════════════════════════════════════════════════════════
 # STAGE 4: SPLIT
+# ═══════════════════════════════════════════════════════════════
 def _split(
     text: str,
     words_per_chunk: int = 300,
@@ -117,23 +118,9 @@ def _clean(chunks: list[str], min_words: int = 40) -> list[str]:
     return cleaned
 
 
-# STAGE 6: STRUCTURE
-def _structure(chunks: list[str], source: str) -> list[dict]:
-    total = len(chunks)
-    return [
-        {
-            "chunk_index": i,
-            "text": chunk,
-            "word_count": len(chunk.split()),
-            "char_count": len(chunk),
-            "source": source,
-            "total_chunks": total,
-        }
-        for i, chunk in enumerate(chunks)
-    ]
-
-
-# MASTER
+# ═══════════════════════════════════════════════════════════════
+# MASTER — returns raw chunks only
+# ═══════════════════════════════════════════════════════════════
 def process_document(
     file_obj,
     filename: str,
@@ -153,10 +140,9 @@ def process_document(
     chunks = _split(clean, words_per_chunk, overlap_words)
     effective_min = min(min_words, max(10, total_words // 5))
     chunks = _clean(chunks, effective_min)
-    structured = _structure(chunks, source=filename)
 
     return {
-        "chunks": structured,
+        "chunks": chunks,                    # ← plain strings, no metadata
         "total_words": total_words,
-        "total_chunks": len(structured),
+        "total_chunks": len(chunks),
     }
