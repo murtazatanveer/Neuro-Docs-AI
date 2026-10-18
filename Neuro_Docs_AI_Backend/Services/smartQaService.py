@@ -1,6 +1,5 @@
 import io
 import re
-import uuid
 
 from google.cloud import firestore
 
@@ -11,7 +10,7 @@ from Utils.ingestHelper import runIngestPipeline
 
 from Configuration.creating_index import getIndex
 from Configuration.config import settings
-from Configuration.gemini_client import gemini_client
+from Configuration.gemini_client import gemini_main_client
 
 from Prompts.routeSelectorPrompt import createQueryRoutingPrompt
 from Prompts.createRagPrompt import createRagPrompt
@@ -26,15 +25,15 @@ async def ingestDocument(fileBytes: bytes, fileName: str, userId: str) -> dict:
     chunks = parseResult["chunks"]
     totalWords = parseResult["total_words"]
 
-    if not chunks:
+    if not chunks or totalWords<500:
         raise ValueError("Document is too short")
-
-    # ── 2. Validate word count ──
-    if totalWords > settings.max_total_words:
-        raise ValueError(
-            f"Document is too long, {totalWords:,} words. "
-            f"Maximum allowed words are {settings.max_total_words:,}."
-        )
+    print("Total Chunks Before turncated : ",len(chunks))
+    # ── 2. Cap at 270 chunks ──
+    truncated = False
+    if len(chunks) > settings.max_chunks_per_source:
+        chunks = chunks[:settings.max_chunks_per_source]
+        truncated = True
+    print("Total Chunks After turncated : ",len(chunks))
 
     # ── 3. Delegate to shared pipeline ──
     result = await runIngestPipeline(
@@ -46,16 +45,18 @@ async def ingestDocument(fileBytes: bytes, fileName: str, userId: str) -> dict:
         firestoreFields={"sourceType": "document"},
     )
 
+    # ── 4. Attach truncation info to the result ──
+    result["truncated"] = truncated
+
     return result
 
 # ═══════════════════════════════════════════════════════════════
 # ROUTING — classify the user's query
 # ═══════════════════════════════════════════════════════════════
 async def classifyQuery(userPrompt: str) -> int:
-    """Classify user query: 1 (specific), 2 (overview), 3 (broad)."""
     prompt = createQueryRoutingPrompt(userPrompt)
 
-    response = await gemini_client.aio.models.generate_content(
+    response = await gemini_main_client.aio.models.generate_content(
         model=settings.llm_model,
         contents=prompt,
     )
@@ -159,7 +160,7 @@ async def answerPrompt(userPrompt: str, docId: str, userId: str) -> dict:
 
     # ── 5. Generate ──
     try:
-        chat = gemini_client.aio.chats.create(model=settings.llm_model)
+        chat = gemini_main_client.aio.chats.create(model=settings.llm_model)
         response = await chat.send_message(ragPrompt)
         answer = response.text.strip()
     except Exception as e:

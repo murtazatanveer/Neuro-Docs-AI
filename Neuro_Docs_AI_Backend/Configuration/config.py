@@ -3,11 +3,15 @@ from functools import lru_cache
 import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pinecone import AsyncPinecone
 
 CONFIG_DIR = Path(__file__).resolve().parent
 ENV_FILE = CONFIG_DIR / ".env"
 
 
+# ═══════════════════════════════════════════════════════════════
+# SETTINGS
+# ═══════════════════════════════════════════════════════════════
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE),
@@ -20,8 +24,14 @@ class Settings(BaseSettings):
     app_env: str
     log_level: str
 
-    # Gemini
-    gemini_api_key: str
+    # Gemini — 5 rotation keys + 1 main key
+    gemini_api_key_1: str
+    gemini_api_key_2: str
+    gemini_api_key_3: str
+    gemini_api_key_4: str
+    gemini_api_key_5: str
+    gemini_main_api_key: str
+
     embedding_model: str
     llm_model: str
 
@@ -46,8 +56,7 @@ class Settings(BaseSettings):
 
     # Upload limits
     max_file_size_bytes: int
-    max_total_words: int
-    max_chunks_per_website: int    
+    max_chunks_per_source: int
 
 
 @lru_cache
@@ -58,7 +67,26 @@ def get_settings() -> Settings:
 settings = get_settings()
 
 
-# Google credentials resolution
+# ═══════════════════════════════════════════════════════════════
+# CONVENIENCE ALIASES
+# ═══════════════════════════════════════════════════════════════
+EMBEDDING_MODEL = settings.embedding_model
+LLM_MODEL = settings.llm_model
+
+
+# ═══════════════════════════════════════════════════════════════
+# PINECONE CLIENT
+# ═══════════════════════════════════════════════════════════════
+pc = AsyncPinecone(api_key=settings.pinecone_api_key)
+
+INDEX_NAME = settings.index_name
+CLOUD = settings.cloud
+REGION = settings.region
+
+
+# ═══════════════════════════════════════════════════════════════
+# GOOGLE CREDENTIALS
+# ═══════════════════════════════════════════════════════════════
 def _resolve_creds_path(path_str: str) -> Path:
     p = Path(path_str)
     if not p.is_absolute():

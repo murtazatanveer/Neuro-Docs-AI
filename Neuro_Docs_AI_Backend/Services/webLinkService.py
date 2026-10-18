@@ -6,7 +6,7 @@ from Utils.ingestHelper import runIngestPipeline
 
 from Configuration.config import settings
 
-MAX_CHUNKS = settings.max_chunks_per_website
+MAX_CHUNKS = settings.max_chunks_per_source
 
 async def ingestWebLink(url: str, userId: str) -> dict:
     # ── 1. Fetch webpage → { title, text, ... } ──
@@ -26,8 +26,10 @@ async def ingestWebLink(url: str, userId: str) -> dict:
     chunks = parseResult["chunks"]
     totalWords = parseResult["total_words"]
 
-    if not chunks:
+    if not chunks or totalWords<500:
         raise ValueError("This website doesn’t have enough content to process.")
+
+    print("Total Chunks Before turncated : ",len(chunks))
 
     # ── 4. Cap at MAX_CHUNKS ──
     truncated = False
@@ -35,6 +37,7 @@ async def ingestWebLink(url: str, userId: str) -> dict:
         chunks = chunks[:MAX_CHUNKS]
         truncated = True
 
+    print("Total Chunks After turncated : ",len(chunks))
     # ── 5. Delegate to shared pipeline ──
     result = await runIngestPipeline(
         fileBytes=fileBytes,

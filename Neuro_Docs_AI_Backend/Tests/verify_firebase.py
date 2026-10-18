@@ -1,6 +1,4 @@
-"""
-Test 1: Verify Firebase config loads from .env.
-"""
+
 
 from Configuration.config import settings, _resolve_creds_path
 

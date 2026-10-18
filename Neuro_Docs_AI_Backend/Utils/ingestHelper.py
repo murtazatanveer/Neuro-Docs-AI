@@ -9,6 +9,17 @@ from Utils.embedding import embedBatch
 from Configuration.creating_index import getIndex
 
 
+# ═══════════════════════════════════════════════════════════════
+# HELPERS
+# ═══════════════════════════════════════════════════════════════
+def _isAscii(s: str) -> bool:
+    try:
+        s.encode("ascii")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 async def runIngestPipeline(
     *,
     fileBytes: bytes,
@@ -18,7 +29,6 @@ async def runIngestPipeline(
     totalWords: int,
     firestoreFields: dict,
 ) -> dict:
-    
 
     # ── 1. Embed ──
     vectors = await embedBatch(chunks, task_type="RETRIEVAL_DOCUMENT")
@@ -26,6 +36,9 @@ async def runIngestPipeline(
     # ── 2. Identifiers ──
     serialNo = str(uuid.uuid4())
     namespace = buildNamespace(userId, serialNo)
+
+    # Choose an ASCII-safe prefix for Pinecone record IDs
+    idPrefix = fileName if _isAscii(fileName) else namespace
 
     # ── 3. Supabase upload ──
     try:
@@ -40,7 +53,7 @@ async def runIngestPipeline(
 
         records = [
             {
-                "id": f"{fileName}::{i}",
+                "id": f"{idPrefix}::{i}",
                 "values": vectors[i],
                 "metadata": {
                     "text": chunks[i],

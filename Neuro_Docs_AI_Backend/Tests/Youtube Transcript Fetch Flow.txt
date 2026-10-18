@@ -1,0 +1,132 @@
+================================================================================
+YOUTUBE INGESTION PIPELINE FLOW
+================================================================================
+
+[INPUT] 
+YouTube URL (e.g., https://www.youtube.com/watch?v=FxgM9k1rg0Q)
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 1 — EXTRACT VIDEO ID
+--------------------------------------------------------------------------------
+Parse URL -> extract "FxgM9k1rg0Q" 
+Handles: watch?v=, youtu.be/, embed/, shorts/
+
+  ❌ EXCEPTION: Not a valid YouTube URL
+     → Raise ValueError("Invalid YouTube URL.")
+     → Pipeline STOPS. Return 422 to client.
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 2 — FETCH TITLE
+--------------------------------------------------------------------------------
+GET https://www.youtube.com/oembed?url=...&format=json
+
+  ✅ Success → title = "Complete React course with projects"
+  ❌ EXCEPTION: API fails, 404, or network timeout
+     → Catch silently. Set title = "YouTube Video FxgM9k1rg0Q"
+     → Pipeline CONTINUES. (Not fatal).
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 3 — FETCH TRANSCRIPT (The Waterfall)
+--------------------------------------------------------------------------------
+
+  3a. Try original English (api.fetch)
+      ✅ Success → return (text, "en") [STOP STEP 3]
+      ❌ EXCEPTION: TranscriptsDisabled
+         → Creator turned off captions. Skip to Step 4.
+      ❌ EXCEPTION: NoTranscriptFound
+         → English not found. Proceed to 3b.
+         │
+         ▼
+  3b. List all available transcripts (api.list)
+      ❌ EXCEPTION: VideoUnavailable (Private/Deleted)
+         → Raise ValueError("Video is unavailable.")
+         → Pipeline STOPS. Return 422.
+      ❌ EXCEPTION: List is empty (No subtitles at all)
+         → Skip to Step 4 (Description).
+      ✅ Success → [Hindi(auto), English(auto), etc.]
+         → Pass list to 3c.
+         │
+         ▼
+  3c. Prefer manual English from list
+      ✅ Success → return (text, "en") [STOP STEP 3]
+      ❌ Not found → Proceed to 3d.
+         │
+         ▼
+  3d. Try auto-generated English from list
+      ✅ Success → return (text, "en") [STOP STEP 3]
+      ❌ Not found → Proceed to 3e.
+         │
+         ▼
+  3e. Translate any transcript → English
+      Loop through available non-English tracks.
+      ❌ EXCEPTION: No tracks have is_translatable=True
+         → Proceed to 3f.
+      ❌ EXCEPTION: Translation API fails/glitches
+         → Catch silently. Proceed to 3f.
+      ✅ Success → return (text, "hi->en") [STOP STEP 3]
+         │
+         ▼
+  3f. Last Resort: Original language untranslated
+      ✅ Success → return (text, "hi") [STOP STEP 3]
+      (Always succeeds if list from 3b was not empty)
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 4 — FALLBACK: FETCH DESCRIPTION
+--------------------------------------------------------------------------------
+(Triggers if Step 3 threw TranscriptsDisabled OR empty list)
+
+GET watch page → scrape <meta name="description">
+
+  ✅ Success → text = description, source = "description"
+     → Proceed to Step 5.
+  ❌ EXCEPTION: Network failure or missing meta tag
+     → text = "", source = ""
+     → Proceed to Step 5.
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 5 — VALIDATE CONTENT
+--------------------------------------------------------------------------------
+
+  ❌ EXCEPTION: text == "" (Empty string)
+     → Raise ValueError("No content available.")
+     → Pipeline STOPS. Return 422.
+  ⚠️ WARNING: len(text) < 500 chars
+     → Set enough = False.
+     → Pipeline CONTINUES (Client gets warning).
+  ✅ Success → enough = True. Proceed to Step 6.
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 6 — SANITIZE FILENAME
+--------------------------------------------------------------------------------
+title → remove < > : " / \ | ? * and control characters
+collapse whitespace
+truncate to 120 chars
+
+  ✅ Success → Safe string. Proceed to Step 7.
+  ❌ EXCEPTION: Title becomes completely empty after sanitize
+     → Fall back to "youtube.txt".
+   │
+   ▼
+--------------------------------------------------------------------------------
+STEP 7 — SAVE AS .txt
+--------------------------------------------------------------------------------
+Path: "Complete React course with projects part 1.txt"
+Encoding: UTF-8
+
+  ✅ Success → File saved to disk.
+  ❌ EXCEPTION: Disk full, permission denied, OS error
+     → Raise RuntimeError("Failed to save file.")
+     → Pipeline STOPS. Return 500.
+   │
+   ▼
+================================================================================
+[OUTPUT]
+================================================================================
+• .txt file with content (English if possible)
+• Metadata: { videoId, title, source, language, wordCount }

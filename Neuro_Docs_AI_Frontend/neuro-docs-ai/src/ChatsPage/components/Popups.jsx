@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import { uploadDocument } from "../../Config/api";
 
-//  Shared shell
-
+/* =========================================================
+   Shared shell
+   ========================================================= */
 function PopupShell({
   children,
   onClose,
@@ -54,7 +55,7 @@ function PopupShell({
    File validation (mirrors backend)
    ========================================================= */
 const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"];
-const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_SIZE_BYTES = 12 * 1024 * 1024; // 12 MB
 
 function validateDocumentFile(file) {
   const name = file.name.toLowerCase();
@@ -63,7 +64,7 @@ function validateDocumentFile(file) {
     return "Only .pdf, .docx, .txt, and .md files are supported.";
   }
   if (file.size > MAX_SIZE_BYTES) {
-    return "File is too large. Maximum size is 5 MB.";
+    return "File is too large. Maximum size is 12 MB.";
   }
   return null;
 }
@@ -128,7 +129,7 @@ export function DocumentPopup({ onClose, onAdd }) {
       onClose={busy ? () => {} : onClose}
       icon={FileText}
       title="Upload a document"
-      subtitle="PDF, DOCX, TXT, MD — up to 5 MB"
+      subtitle="PDF, DOCX, TXT, MD — up to 12 MB"
     >
       <label className={`block ${busy ? "cursor-wait" : "cursor-pointer"}`}>
         <div
@@ -160,7 +161,7 @@ export function DocumentPopup({ onClose, onAdd }) {
                 Click to upload
               </div>
               <div className="text-xs text-text-light mt-1">
-                PDF, DOCX, TXT, MD · max 5 MB
+                PDF, DOCX, TXT, MD · max 12 MB
               </div>
             </>
           )}

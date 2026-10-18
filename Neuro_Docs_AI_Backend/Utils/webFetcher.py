@@ -122,7 +122,7 @@ async def webFetcher(url: str, timeout: int = DEFAULT_TIMEOUT) -> dict:
     _stripNoise(soup)
     text = _toMarkdown(soup)
 
-    if not text or len(text.split()) < 20:
+    if not text or len(text) < 500:
         raise ValueError("This website doesn’t have enough content to process.")
 
     return {

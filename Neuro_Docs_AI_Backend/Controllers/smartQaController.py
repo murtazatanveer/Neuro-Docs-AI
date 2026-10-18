@@ -1,7 +1,7 @@
 from fastapi import UploadFile
 
 from Services.smartQaService import ingestDocument,answerPrompt
-from Utils.fileUtils import validateFile, validateFileSize
+from Utils.fileUtils import validateFileSize
 from Utils.responceHelper import successResponse, errorResponse
 
 from Models.smartQaModels import PromptRequest
@@ -9,22 +9,12 @@ from Models.smartQaModels import PromptRequest
 async def handleSetDoc(file: UploadFile, userId: str):
     
 
-    # ── 1. Validate extension ──
-    try:
-        validateFile(file)
-    except Exception as e:
-        return errorResponse(
-            statusCode=getattr(e, "status_code", 400),
-            message=getattr(e, "detail", "Invalid File"),
-            displayUi=True
-        )
-
-    # ── 2. Read bytes ──
+    # ── 1. Read bytes ──
     contents = await file.read()
     if not contents:
         return errorResponse(400, "Empty file",displayUi=True)
 
-    # ── 3. Validate file size ──
+    # ── 2. Validate file size ──
     try:
         validateFileSize(contents)
     except Exception as e:
@@ -34,7 +24,7 @@ async def handleSetDoc(file: UploadFile, userId: str):
             displayUi=True
         )
 
-    # ── 4. Ingest ──
+    # ── 3. Ingest ──
     try:
         result = await ingestDocument(
             fileBytes=contents,
@@ -53,11 +43,12 @@ async def handleSetDoc(file: UploadFile, userId: str):
             displayUi=False
         )
 
-    # ── 5. Success ──
+    # ── 4. Success ──
     return successResponse(
         statusCode=200,
         message="Document Uploaded",
         displayUi=True,
+        truncated =result["truncated"],
         data={
             "totalWords": result["totalWords"],
             "totalChunks": result["totalChunks"],

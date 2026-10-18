@@ -46,7 +46,6 @@ async def deleteDocument(docId: str, userId: str) -> dict:
         await deleteDoc("Chats", docId)
     except Exception as e:
         raise RuntimeError(f"Chat document delete failed: {e}")
-    print("16th") 
     return {
         "supabaseFile": storagePath,
         "pineconeNamespace": namespace,

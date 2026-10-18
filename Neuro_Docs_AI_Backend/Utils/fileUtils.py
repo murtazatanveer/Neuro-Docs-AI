@@ -1,22 +1,5 @@
-from pathlib import Path
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException
 from Configuration.config import settings     
-from Utils.chunking import SUPPORTED_EXTENSIONS
-
-
-def validateFile(file: UploadFile) -> None:
-    if not file.filename or not file.filename.strip():
-        raise HTTPException(status_code=400, detail="Empty filename")
-
-    ext = Path(file.filename).suffix.lower()
-    if ext not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-               f"File Format is not supported."
-            ),
-        )
-
 
 def validateFileSize(contents: bytes) -> None:
     size = len(contents)

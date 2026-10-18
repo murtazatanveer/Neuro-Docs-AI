@@ -27,17 +27,12 @@ async def handleWebLink(request: WebLinkRequest, userId: str):
             message=f"Unexpected error: {type(e).__name__}: {e}",
         )
 
-    # ── 2. Build response ──
-    warning = None
-    if result["truncated"]:
-        warning = (
-            "Webpage is large. Only the content at the top will be preferred."
-        )
-
+    
     return successResponse(
         statusCode=200,
-        message=f"Website Content Uploaded! {'' if warning is None else warning}",
+        message=f"Website Content Uploaded!",
         displayUi=True,
+        truncated=result["truncated"],
         data={
             "documentId": result["documentId"],
             "totalWords": result["totalWords"],
