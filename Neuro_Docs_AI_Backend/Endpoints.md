@@ -148,3 +148,21 @@ Protected endpoint that downloads the original uploaded document or extracted `.
 4. Downloads the raw file bytes from Supabase Storage using `path`.
 5. Sanitizes `fileName` into an ASCII-safe fallback for the `filename` parameter and a UTF-8 percent-encoded value for `filename*` in the `Content-Disposition` header.
 6. Returns a raw binary `Response` (`application/octet-stream`) with the attachment `Content-Disposition` header.
+
+---
+
+## 10. `POST /similarity/compare`
+
+### Endpoint Description
+Protected endpoint for Module 2 (Documents Similarity Calculation) that accepts 2 to 5 uploaded documents (`.pdf`, `.docx`, `.txt`, or `.md`), computes semantic section-level similarity across all document pairs, generates a plain-language explanation distinguishing true idea overlap from structural similarity, saves the user-specific report to Firestore (`Similarity` collection), and returns the report. Uploaded files and embeddings are kept ephemeral and are not persisted to Supabase Storage or Pinecone.
+
+### Endpoint Execution Flow
+1. Authenticates the caller via `verifyToken` and extracts `uid`.
+2. Delegates to `handleCompare`, which validates that between 2 and 5 files were uploaded with non-empty filenames and reads each file incrementally in 1 MB chunks, enforcing the per-file size limit (`max_file_size_bytes`, 12 MB) and a 25 MB combined request limit (`413` if exceeded, `400` if empty).
+3. Calls `compareUploadedDocuments`, which calculates the dynamic per-document chunk cap (`325 // len(files)`) to stay within the 5-key Gemini embedding rate budget.
+4. Offloads document loading, text normalization, and chunking (`process_document`) for all uploaded files to parallel worker threads, rejecting any file with no readable text (`422`) and capping each document's chunks to the dynamic per-document cap.
+5. Pools all chunks across the uploaded documents and generates 3072-dimensional embeddings in a single parallel pass using `embedBatch` (batches of 10 rotated across the 5 Gemini API keys), then unit-normalizes every vector.
+6. Offloads pairwise bidirectional cosine similarity (`_compareAllPairs` using vectorized NumPy matrix multiplication with baseline rescaling) to a worker thread to compute `overallScore` (`0–100%`) and the top ranked `matchedSections`.
+7. Generates a plain-language 3–6 sentence `explanation` via the main Gemini client (`createSimilarityExplanationPrompt`), falling back to a deterministic summary if generation fails.
+8. Saves the user-specific report to the Firestore `Similarity` collection with `uid`, `docNames` (extensions stripped), `overallScore`, `matchedSections`, `explanation`, and `createdAt` (`SERVER_TIMESTAMP`).
+9. Returns `200 OK` with `data` containing `docNames`, `overallScore`, `matchedSections`, and `explanation`.

@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: list[str] = ["http://localhost:5173"]
 
+    # Similarity Comparison Tunables
+    similarity_min_files: int = 2
+    similarity_max_files: int = 5
+    similarity_max_total_upload_bytes: int = 25 * 1024 * 1024
+    similarity_max_total_chunks: int = 325
+    similarity_min_section_score: float = 0.80
+    similarity_floor: float = 0.75
+    similarity_ceiling: float = 0.98
+
 
 @lru_cache
 def get_settings() -> Settings:

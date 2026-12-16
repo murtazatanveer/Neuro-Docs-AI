@@ -16,6 +16,7 @@ from Configuration.supabase_client import getSupabase
 from Configuration.config import settings
 
 from Routes.smartQaRoutes import router as smartQaRouter
+from Routes.similarityRoutes import router as similarityRouter
 
 # LIFESPAN
 @asynccontextmanager
@@ -125,3 +126,4 @@ def root():
 
 
 app.include_router(smartQaRouter)
+app.include_router(similarityRouter)
