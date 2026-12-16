@@ -1,7 +1,7 @@
 import asyncio
 from pinecone import ServerlessSpec
 
-from Configuration.pinecone_client import pc     
+from Configuration.pinecone_client import get_pinecone_client, close_pinecone_client
 from Configuration.config import settings
 
 
@@ -23,6 +23,7 @@ async def getIndex(dimension: int = 3072):
         if _index is not None:
             return _index
 
+        pc = get_pinecone_client()
         index_list = await pc.list_indexes()
         existing = [i.name for i in index_list]
 
@@ -38,3 +39,12 @@ async def getIndex(dimension: int = 3072):
 
         _index = await pc.index(settings.index_name)
         return _index
+
+
+async def closeIndex() -> None:
+    """Close the cached Pinecone data-plane index and control-plane client."""
+    global _index
+    if _index is not None:
+        await _index.close()
+        _index = None
+    await close_pinecone_client()

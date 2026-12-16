@@ -1,14 +1,10 @@
-from Utils.firestoreHelpers import getDoc
+from Utils.firestoreHelpers import getOwnedChat
 from Utils.supabaseHelpers import downloadFile
 
 async def downloadDocument(docId: str, userId: str) -> dict:
     
     # ── 1. Fetch + verify ownership ──
-    doc = await getDoc("Chats", docId)
-    if not doc:
-        raise ValueError(f"Source not found")
-    if doc.get("uid") != userId:
-        raise ValueError("You do not have access to this document")
+    doc = await getOwnedChat(docId, userId)
 
     # ── 2. Extract path + fileName ──
     storagePath = doc.get("path")

@@ -129,4 +129,3 @@ Encoding: UTF-8
 [OUTPUT]
 ================================================================================
 • .txt file with content (English if possible)
-• Metadata: { videoId, title, source, language, wordCount }

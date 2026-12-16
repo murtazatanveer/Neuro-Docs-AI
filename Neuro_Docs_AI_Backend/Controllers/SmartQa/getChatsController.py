@@ -1,19 +1,21 @@
-import traceback
+import logging
 
-from Services.getChatsService import fetchUserChats
+from Services.SmartQa.getChatsService import fetchUserChats
 from Utils.responceHelper import successResponse, errorResponse
+
+logger = logging.getLogger(__name__)
 
 
 async def handleGetChats(userId: str):
-   
+
     try:
         chats = await fetchUserChats(userId)
-    except Exception as e:
-        traceback.print_exc()
+    except Exception:
+        logger.exception("Failed to fetch chats")
         return errorResponse(
             statusCode=500,
-            message=f"Failed to fetch chats: {type(e).__name__}: {e}",
-            displayUi=False
+            message="Internal server error",
+            displayUi=False,
         )
 
     return successResponse(

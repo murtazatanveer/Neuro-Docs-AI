@@ -1,14 +1,15 @@
 from fastapi import APIRouter, Depends, File, UploadFile
 
-from Controllers.smartQaController import handleSetDoc, handlePrompt
-from Controllers.getChatsController import handleGetChats
-from Controllers.getChatHistoryController import handleGetChatHistory
-from Controllers.delDocController import handleDelDoc
-from Controllers.downDocController import handleDownDoc
-from Controllers.webLinkController import handleWebLink
+from Controllers.SmartQa.setDocController import handleSetDoc
+from Controllers.SmartQa.promptController import handlePrompt
+from Controllers.SmartQa.getChatsController import handleGetChats
+from Controllers.SmartQa.getChatHistoryController import handleGetChatHistory
+from Controllers.SmartQa.delDocController import handleDelDoc
+from Controllers.SmartQa.downDocController import handleDownDoc
+from Controllers.SmartQa.webLinkController import handleWebLink
+from Controllers.SmartQa.youtubeController import handleYoutube
 
-from Models.smartQaModels import PromptRequest
-from Models.smartQaModels import WebLinkRequest
+from Models.smartQaModels import PromptRequest, WebLinkRequest, YoutubeRequest
 from Dependencies.verifyAuthToken import verifyToken
 
 
@@ -74,3 +75,12 @@ async def webLinkRoute(
 ):
     userId = user["uid"]
     return await handleWebLink(request=request, userId=userId)
+
+
+@router.post("/youtube")
+async def youtubeRoute(
+    request: YoutubeRequest,
+    user: dict = Depends(verifyToken),
+):
+    userId = user["uid"]
+    return await handleYoutube(request=request, userId=userId)

@@ -1,16 +1,12 @@
 
-from Utils.firestoreHelpers import getDoc, queryDocs
+from Utils.firestoreHelpers import getOwnedChat, queryDocs
 from Utils.timestampUtils import toIso
 
 
 async def fetchChatHistory(docId: str, userId: str) -> list[dict]:
     """Fetch all chat turns for a document, newest first."""
     # ── 1. Verify ownership via the parent document ──
-    doc = await getDoc("Chats", docId)
-    if not doc:
-        raise ValueError(f"Document not found: {docId}")
-    if doc.get("uid") != userId:
-        raise ValueError("You do not have access to this document")
+    await getOwnedChat(docId, userId)
 
     # ── 2. Query chat history ──
     turns = []

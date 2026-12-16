@@ -1,48 +1,57 @@
-
 import asyncio
+import logging
 import re
 from urllib.parse import urlparse, parse_qs
 
 import httpx
-from youtube_transcript_api import YouTubeTranscriptApi
-from youtube_transcript_api._errors import (
+from youtube_transcript_api import (
+    YouTubeTranscriptApi,
     TranscriptsDisabled,
     NoTranscriptFound,
     VideoUnavailable,
 )
 
+logger = logging.getLogger(__name__)
 
 # CONFIG
-MIN_CONTENT_CHARS = 500
-
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/120.0.0.0 Safari/537.36"
 )
+VIDEO_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 
 
-# STEP 1 — Extract video ID from any YouTube URL form
+# ═══════════════════════════════════════════════════════════════
+# STEP 1 — EXTRACT VIDEO ID
+# ═══════════════════════════════════════════════════════════════
 def _extractVideoId(url: str) -> str | None:
     parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return None
+
     host = (parsed.hostname or "").lower()
+    candidate: str | None = None
 
     if host in ("youtu.be", "www.youtu.be"):
-        return parsed.path.lstrip("/").split("/")[0] or None
-
-    if host in ("youtube.com", "www.youtube.com", "m.youtube.com"):
+        candidate = parsed.path.lstrip("/").split("/")[0] or None
+    elif host in ("youtube.com", "www.youtube.com", "m.youtube.com"):
         qs = parse_qs(parsed.query)
-        if "v" in qs:
-            return qs["v"][0]
+        if "v" in qs and qs["v"]:
+            candidate = qs["v"][0]
+        else:
+            m = re.match(r"^/(embed|shorts|v)/([^/?#]+)", parsed.path)
+            if m:
+                candidate = m.group(2)
 
-        m = re.match(r"^/(embed|shorts|v)/([^/?#]+)", parsed.path)
-        if m:
-            return m.group(2)
-
+    if candidate and VIDEO_ID_PATTERN.match(candidate):
+        return candidate
     return None
 
 
-# STEP 2 — Fetch title via oEmbed
+# ═══════════════════════════════════════════════════════════════
+# STEP 2 — FETCH TITLE (oEmbed)
+# ═══════════════════════════════════════════════════════════════
 async def _fetchTitle(videoId: str) -> str:
     oembed = (
         "https://www.youtube.com/oembed"
@@ -52,17 +61,20 @@ async def _fetchTitle(videoId: str) -> str:
         async with httpx.AsyncClient(
             timeout=10,
             headers={"User-Agent": USER_AGENT},
-        ) as c:
-            r = await c.get(oembed)
+        ) as client:
+            r = await client.get(oembed)
             r.raise_for_status()
-            return (r.json().get("title") or "").strip()
+            title = (r.json().get("title") or "").strip()
+            return title or f"YouTube Video {videoId}"
     except Exception:
+        logger.warning("oEmbed title fetch failed for videoId=%s; using fallback", videoId)
         return f"YouTube Video {videoId}"
 
 
-# STEP 3 — Fetch transcript (waterfall)
+# ═══════════════════════════════════════════════════════════════
+# STEP 3 — FETCH TRANSCRIPT (Waterfall 3a → 3f)
+# ═══════════════════════════════════════════════════════════════
 def _fetchTranscriptSync(videoId: str) -> tuple[str, str]:
-  
     api = YouTubeTranscriptApi()
 
     # ── 3a. Try original English ──
@@ -71,36 +83,36 @@ def _fetchTranscriptSync(videoId: str) -> tuple[str, str]:
         text = " ".join(s.text for s in fetched.snippets).strip()
         if text:
             return text, "en"
-    except (NoTranscriptFound, TranscriptsDisabled):
+    except NoTranscriptFound:
         pass
-    except Exception as e:
-        raise RuntimeError(f"YouTube fetch failed: {e}")
+    except TranscriptsDisabled:
+        raise
+    except VideoUnavailable:
+        raise
 
     # ── 3b. List all available transcripts ──
-    try:
-        transcript_list = api.list(videoId)
-        available = list(transcript_list)
-    except VideoUnavailable:
-        raise ValueError("YouTube video is unavailable (private / removed).")
-    except Exception as e:
-        raise RuntimeError(f"YouTube fetch failed: {e}")
-
+    transcript_list = api.list(videoId)
+    available = list(transcript_list)
     if not available:
-        raise ValueError("This video has no transcripts or captions available.")
+        raise NoTranscriptFound(videoId, ["en"], [])
 
     # ── 3c. Prefer manual English ──
     for t in available:
         if t.language_code == "en" and not t.is_generated:
             fetched = t.fetch()
-            return " ".join(s.text for s in fetched.snippets).strip(), "en"
+            text = " ".join(s.text for s in fetched.snippets).strip()
+            if text:
+                return text, "en"
 
     # ── 3d. Try auto-generated English ──
     for t in available:
         if t.language_code == "en":
             fetched = t.fetch()
-            return " ".join(s.text for s in fetched.snippets).strip(), "en"
+            text = " ".join(s.text for s in fetched.snippets).strip()
+            if text:
+                return text, "en"
 
-    # ── 3e. Translate any transcript → English ──
+    # ── 3e. Translate any transcript → English (manual first) ──
     ordered = sorted(available, key=lambda t: t.is_generated)
     for t in ordered:
         if not t.is_translatable:
@@ -125,22 +137,93 @@ async def _fetchTranscript(videoId: str) -> tuple[str, str]:
     return await asyncio.to_thread(_fetchTranscriptSync, videoId)
 
 
-# PUBLIC — youtubeFetcher
-async def youtubeFetcher(url: str) -> dict:
- 
+# ═══════════════════════════════════════════════════════════════
+# STEP 4 — FALLBACK: FETCH DESCRIPTION
+# ═══════════════════════════════════════════════════════════════
+async def _fetchDescription(videoId: str) -> str:
+    watchUrl = f"https://www.youtube.com/watch?v={videoId}"
+    try:
+        async with httpx.AsyncClient(
+            timeout=15,
+            headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"},
+            follow_redirects=True,
+        ) as client:
+            r = await client.get(watchUrl)
+            r.raise_for_status()
+            html = r.text
+
+        m = re.search(
+            r'<meta\s+name="description"\s+content="([^"]+)"',
+            html,
+            re.IGNORECASE,
+        )
+        if m:
+            return m.group(1).strip()
+
+        m = re.search(
+            r'<meta\s+property="og:description"\s+content="([^"]+)"',
+            html,
+            re.IGNORECASE,
+        )
+        if m:
+            return m.group(1).strip()
+
+        return ""
+    except Exception:
+        logger.warning("Description fallback failed for videoId=%s", videoId)
+        return ""
+
+
+# ═══════════════════════════════════════════════════════════════
+# STEP 6 — SANITIZE FILENAME
+# ═══════════════════════════════════════════════════════════════
+def sanitizeFilename(name: str) -> str:
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", name)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:120] or "youtube"
+
+
+# ═══════════════════════════════════════════════════════════════
+# PUBLIC — FULL PIPELINE
+# ═══════════════════════════════════════════════════════════════
+async def fetchYoutubeContent(url: str) -> dict:
     videoId = _extractVideoId(url)
     if not videoId:
-        raise ValueError("Invalid YouTube URL.")
+        raise ValueError("That doesn't look like a valid YouTube link. Please paste a valid YouTube video URL and try again.")
 
     title = await _fetchTitle(videoId)
-    text, language = await _fetchTranscript(videoId)
 
-    if not text or len(text) < MIN_CONTENT_CHARS:
-        raise ValueError("This Youtube video doesn't have enough content to process.")
+    text = ""
+    source = ""
+    language = ""
+
+    # ── Try transcript waterfall ──
+    try:
+        text, language = await _fetchTranscript(videoId)
+        if text:
+            source = "transcript"
+    except VideoUnavailable:
+        raise ValueError("YouTube video is unavailable (private or removed).")
+    except (TranscriptsDisabled, NoTranscriptFound):
+        pass
+    except Exception:
+        logger.warning("Transcript fetch failed for videoId=%s; trying description fallback", videoId)
+
+    # ── Fallback: description ──
+    if not text:
+        text = await _fetchDescription(videoId)
+        if text:
+            source = "description"
+            language = "en"
+
+    if not text:
+        raise ValueError("We couldn't find any captions or readable text for this YouTube video. Please try another video that has captions or a description.")
 
     return {
         "videoId": videoId,
         "title": title,
+        "safeTitle": sanitizeFilename(title),
         "text": text,
+        "source": source,
         "language": language,
     }

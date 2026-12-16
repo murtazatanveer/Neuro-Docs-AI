@@ -17,23 +17,20 @@ async def getDoc(collection: str, docId: str) -> dict | None:
     return snap.to_dict() if snap.exists else None
 
 
+async def getOwnedChat(docId: str, userId: str) -> dict:
+    """Fetch a Chats document and verify ownership by userId."""
+    doc = await getDoc("Chats", docId)
+    if not doc:
+        raise ValueError(f"Document not found: {docId}")
+    if doc.get("uid") != userId:
+        raise ValueError("You do not have access to this document")
+    return doc
+
+
 async def updateDoc(collection: str, docId: str, data: dict) -> None:
     """Update specific fields on a Firestore document."""
     db = get_db()
     await db.collection(collection).document(docId).update(data)
-
-
-async def setDoc(collection: str, docId: str, data: dict, merge: bool = False) -> None:
-    """Set a Firestore document (optionally merging)."""
-    db = get_db()
-    await db.collection(collection).document(docId).set(data, merge=merge)
-
-
-async def docExists(collection: str, docId: str) -> bool:
-    """Check if a Firestore document exists."""
-    db = get_db()
-    snap = await db.collection(collection).document(docId).get()
-    return snap.exists
 
 
 async def addDoc(collection: str, data: dict) -> str:

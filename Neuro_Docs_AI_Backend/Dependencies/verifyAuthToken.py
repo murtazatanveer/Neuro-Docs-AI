@@ -1,6 +1,9 @@
+import logging
 from Configuration.firebase_client import get_auth
 from typing import Annotated
-from fastapi import Header,HTTPException
+from fastapi import Header, HTTPException
+
+logger = logging.getLogger(__name__)
 
 
 def verifyToken(authToken: Annotated[str,Header(...,description="Provide Firebase Auth Id Token")]) -> dict:
@@ -39,5 +42,6 @@ def verifyToken(authToken: Annotated[str,Header(...,description="Provide Firebas
             detail="Invalid token",
         )
     
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("Unexpected error during token verification")
+        raise HTTPException(status_code=500, detail="Internal server error")

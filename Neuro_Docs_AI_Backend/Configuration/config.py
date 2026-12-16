@@ -3,7 +3,6 @@ from functools import lru_cache
 import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pinecone import AsyncPinecone
 
 CONFIG_DIR = Path(__file__).resolve().parent
 ENV_FILE = CONFIG_DIR / ".env"
@@ -58,6 +57,9 @@ class Settings(BaseSettings):
     max_file_size_bytes: int
     max_chunks_per_source: int
 
+    # CORS
+    cors_origins: list[str] = ["http://localhost:5173"]
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -65,23 +67,6 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-
-
-# ═══════════════════════════════════════════════════════════════
-# CONVENIENCE ALIASES
-# ═══════════════════════════════════════════════════════════════
-EMBEDDING_MODEL = settings.embedding_model
-LLM_MODEL = settings.llm_model
-
-
-# ═══════════════════════════════════════════════════════════════
-# PINECONE CLIENT
-# ═══════════════════════════════════════════════════════════════
-pc = AsyncPinecone(api_key=settings.pinecone_api_key)
-
-INDEX_NAME = settings.index_name
-CLOUD = settings.cloud
-REGION = settings.region
 
 
 # ═══════════════════════════════════════════════════════════════

@@ -15,3 +15,4 @@ beautifulsoup4
 html2text
 httpx
 youtube-transcript-api
+supabase

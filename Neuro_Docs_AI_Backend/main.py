@@ -1,11 +1,17 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from Configuration.firebase_client import get_firebase_app
-from Configuration.firestore_client import get_db
-from Configuration.creating_index import getIndex
+from Configuration.firestore_client import get_db, close_db
+from Configuration.creating_index import getIndex, closeIndex
+from Configuration.gemini_client import (
+    get_gemini_clients,
+    get_gemini_main_client,
+    close_gemini_clients,
+)
 from Configuration.supabase_client import getSupabase
 from Configuration.config import settings
 
@@ -61,6 +67,16 @@ async def lifespan(app: FastAPI):
         print(f"   ❌ Supabase init failed: {type(e).__name__}: {e}")
         raise
 
+    # 5. Google Gemini
+    print("\n✨ Initializing Google Gemini...")
+    try:
+        rotation_clients = get_gemini_clients()
+        get_gemini_main_client()
+        print(f"   ✅ Gemini ready ({len(rotation_clients)} embedding keys + 1 main key)")
+    except Exception as e:
+        print(f"   ❌ Gemini init failed: {type(e).__name__}: {e}")
+        raise
+
     print("\n" + "=" * 60)
     print("✅ All services initialized — ready to serve requests")
     print("=" * 60 + "\n")
@@ -70,6 +86,9 @@ async def lifespan(app: FastAPI):
     # ──── SHUTDOWN ────
     print("\n" + "=" * 60)
     print("👋 Shutting down Neuro Docs AI Backend")
+    await close_gemini_clients()
+    await closeIndex()
+    await close_db()
     print("=" * 60)
 
 
@@ -82,9 +101,14 @@ app = FastAPI(
 )
 
 
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173",],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,12 +1,16 @@
+import asyncio
+import io
+from pathlib import Path
 import uuid
 from google.cloud import firestore
 
-from Utils.namespaceUtils import buildNamespace
-from Utils.firestoreHelpers import addDoc
-from Utils.supabaseHelpers import setDoc, deleteFile
-
-from Utils.embedding import embedBatch
+from Configuration.config import settings
 from Configuration.creating_index import getIndex
+from Utils.chunking import process_document
+from Utils.embedding import embedBatch
+from Utils.firestoreHelpers import addDoc
+from Utils.namespaceUtils import buildNamespace
+from Utils.supabaseHelpers import setDoc, deleteFile
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -79,7 +83,7 @@ async def runIngestPipeline(
             "uid": userId,
             "path": storagePath,
             "namespace": namespace,
-            "fileName": fileName,
+            "fileName": Path(fileName).stem or fileName,
             "updatedAt": firestore.SERVER_TIMESTAMP,
             **firestoreFields,
         })
@@ -101,3 +105,37 @@ async def runIngestPipeline(
         "totalWords": totalWords,
         "totalChunks": len(chunks),
     }
+
+
+async def ingestBytes(
+    *,
+    fileBytes: bytes,
+    fileName: str,
+    userId: str,
+    firestoreFields: dict,
+    tooShortMessage: str,
+    minWords: int = 500,
+) -> dict:
+    """Shared ingestion orchestrator: chunk → validate → cap → embed/store."""
+    parseResult = await asyncio.to_thread(
+        process_document,
+        io.BytesIO(fileBytes),
+        fileName,
+    )
+    chunks = parseResult["chunks"]
+    totalWords = parseResult["total_words"]
+
+    if not chunks or totalWords < minWords:
+        raise ValueError(tooShortMessage)
+
+    if len(chunks) > settings.max_chunks_per_source:
+        chunks = chunks[:settings.max_chunks_per_source]
+
+    return await runIngestPipeline(
+        fileBytes=fileBytes,
+        fileName=fileName,
+        userId=userId,
+        chunks=chunks,
+        totalWords=totalWords,
+        firestoreFields=firestoreFields,
+    )

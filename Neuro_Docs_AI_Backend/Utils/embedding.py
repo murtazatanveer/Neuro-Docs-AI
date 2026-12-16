@@ -1,30 +1,16 @@
 import asyncio
 import itertools
 
-from google.api_core.exceptions import ResourceExhausted
-from tenacity import (
-    retry,
-    wait_exponential,
-    stop_after_attempt,
-    retry_if_exception_type,
-)
-
 from Configuration.config import settings
-from Configuration.gemini_client import gemini_clients
+from Configuration.gemini_client import get_gemini_clients
 
 # CONFIG
-BATCH_SIZE = 10        
+BATCH_SIZE = 10
 
-# Round-robin key cycler
-_client_cycler = itertools.cycle(range(len(gemini_clients)))
+# Round-robin key cycler (initialized lazily on first call)
+_client_cycler: itertools.cycle | None = None
 
-# PRIVATE — single batch with retry
-@retry(
-    retry=retry_if_exception_type(ResourceExhausted),
-    wait=wait_exponential(multiplier=2, min=2, max=60),
-    stop=stop_after_attempt(5),
-    reraise=True,
-)
+
 async def _embed_single_batch(
     client,
     batch_texts: list[str],
@@ -44,9 +30,14 @@ async def embedBatch(
     texts: list[str],
     task_type: str = "RETRIEVAL_DOCUMENT",
 ) -> list[list[float]]:
-   
+    global _client_cycler
+
     if not texts:
         return []
+
+    clients = get_gemini_clients()
+    if _client_cycler is None:
+        _client_cycler = itertools.cycle(range(len(clients)))
 
     # 1. Split into batches of 10
     batches = [
@@ -57,7 +48,7 @@ async def embedBatch(
     # 2. Assign a client to each batch and build coroutines
     tasks = []
     for batch in batches:
-        client = gemini_clients[next(_client_cycler)]
+        client = clients[next(_client_cycler)]
         tasks.append(_embed_single_batch(client, batch, task_type))
 
     # 3. Fire ALL batches simultaneously

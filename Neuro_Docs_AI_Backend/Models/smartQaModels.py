@@ -5,3 +5,6 @@ class PromptRequest(BaseModel):
 
 class WebLinkRequest(BaseModel):
     url: HttpUrl = Field(..., description="Full URL of the webpage to ingest")
+
+class YoutubeRequest(BaseModel):
+    url: HttpUrl = Field(..., description="Full URL of the YouTube video to ingest")

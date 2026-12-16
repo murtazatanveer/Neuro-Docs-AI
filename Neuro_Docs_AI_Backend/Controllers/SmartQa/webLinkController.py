@@ -1,41 +1,40 @@
+import logging
+
 from Models.smartQaModels import WebLinkRequest
-from Services.webLinkService import ingestWebLink
+from Services.SmartQa.webLinkService import ingestWebLink
 from Utils.responceHelper import successResponse, errorResponse
+
+logger = logging.getLogger(__name__)
 
 
 async def handleWebLink(request: WebLinkRequest, userId: str):
-   
+
     url = str(request.url)
 
     # ── 1. Ingest ──
     try:
-        result = await ingestWebLink(url=url, userId=userId)
+        await ingestWebLink(url=url, userId=userId)
     except ValueError as e:
         return errorResponse(
             statusCode=422,
             message=str(e),
             displayUi=True,
         )
-    except RuntimeError as e:
+    except RuntimeError:
+        logger.exception("Web link ingestion runtime error")
         return errorResponse(
             statusCode=500,
-            message=str(e),
+            message="Internal server error",
         )
-    except Exception as e:
+    except Exception:
+        logger.exception("Unexpected error in handleWebLink")
         return errorResponse(
             statusCode=500,
-            message=f"Unexpected error: {type(e).__name__}: {e}",
+            message="Internal server error",
         )
 
-    
     return successResponse(
         statusCode=200,
-        message=f"Website Content Uploaded!",
+        message="Website content has been imported and is ready to use.",
         displayUi=True,
-        truncated=result["truncated"],
-        data={
-            "documentId": result["documentId"],
-            "totalWords": result["totalWords"],
-            "totalChunks": result["totalChunks"],
-        },
     )

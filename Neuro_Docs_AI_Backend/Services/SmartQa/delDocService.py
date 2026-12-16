@@ -1,16 +1,12 @@
 
 from Configuration.creating_index import getIndex
-from Utils.firestoreHelpers import getDoc, deleteDoc, deleteDocsByFilter
+from Utils.firestoreHelpers import getOwnedChat, deleteDoc, deleteDocsByFilter
 from Utils.supabaseHelpers import deleteFile
 
 
-async def deleteDocument(docId: str, userId: str) -> dict:
+async def deleteDocument(docId: str, userId: str) -> None:
     # ── 1. Fetch + verify ownership ──
-    doc = await getDoc("Chats", docId)
-    if not doc:
-        raise ValueError(f"Chat not found")
-    if doc.get("uid") != userId:
-        raise ValueError("You do not have access to this Chat")
+    doc = await getOwnedChat(docId, userId)
 
     storagePath = doc.get("path")
     namespace = doc.get("namespace")
@@ -35,7 +31,7 @@ async def deleteDocument(docId: str, userId: str) -> dict:
 
     # ── 4. Delete Firestore ChatHistory (via helper) ──
     try:
-        historyCount = await deleteDocsByFilter(
+        await deleteDocsByFilter(
             "ChatHistory", "docId", "==", docId
         )
     except Exception as e:
@@ -46,9 +42,3 @@ async def deleteDocument(docId: str, userId: str) -> dict:
         await deleteDoc("Chats", docId)
     except Exception as e:
         raise RuntimeError(f"Chat document delete failed: {e}")
-    return {
-        "supabaseFile": storagePath,
-        "pineconeNamespace": namespace,
-        "chatHistoryTurns": historyCount,
-        "chatDocument": docId,
-    }

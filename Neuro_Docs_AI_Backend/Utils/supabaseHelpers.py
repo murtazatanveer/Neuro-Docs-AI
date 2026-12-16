@@ -1,5 +1,6 @@
 from Configuration.supabase_client import getSupabase
 from Configuration.config import settings
+from Utils.namespaceUtils import buildStoragePath
 
 
 async def setDoc(
@@ -10,7 +11,7 @@ async def setDoc(
 ) -> str:
     """Upload a file to Supabase Storage. Returns storage path {userId}/{serialNo}."""
     supabase = await getSupabase()
-    storagePath = f"{userId}/{serialNo}"
+    storagePath = buildStoragePath(userId, serialNo)
 
     await supabase.storage.from_(settings.supabase_bucket).upload(
         path=storagePath,
