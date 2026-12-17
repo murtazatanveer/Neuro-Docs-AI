@@ -61,6 +61,14 @@ api.interceptors.response.use(
   },
 );
 
+/* Return server message only when displayUi === true; otherwise return fallback */
+export function getUiMessage(response, fallback) {
+  if (response?.displayUi === true && response?.message) {
+    return response.message;
+  }
+  return fallback;
+}
+
 /* =========================================================
    API functions
    ========================================================= */
@@ -71,26 +79,34 @@ export async function uploadDocument(file) {
   formData.append("file", file);
   const { data } = await api.post("/smart-qa/set-doc", formData, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: 180000,
   });
+  return data;
+}
+
+/* ---------- Ingest a website URL as a dedicated source ---------- */
+export async function ingestWebLink(url) {
+  const { data } = await api.post(
+    "/smart-qa/web-link",
+    { url },
+    { timeout: 180000 },
+  );
+  return data;
+}
+
+/* ---------- Ingest a YouTube video URL as a dedicated source ---------- */
+export async function ingestYoutube(url) {
+  const { data } = await api.post(
+    "/smart-qa/youtube",
+    { url },
+    { timeout: 180000 },
+  );
   return data;
 }
 
 /* ---------- List all chats ---------- */
 export async function getChats() {
   const { data } = await api.get("/smart-qa/get-chats");
-  // 🔑 Get the Firebase ID token and log it
-  try {
-    const token = await auth.currentUser.getIdToken();
-    console.log("🔐 Firebase ID Token:", token);
-
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    console.log("📋 Token payload:", payload);
-
-    const expiresAt = new Date(payload.exp * 1000).toLocaleTimeString();
-    console.log("⏰ Token expires at:", expiresAt);
-  } catch (err) {
-    console.error("Failed to get ID token:", err);
-  }
   return data;
 }
 
@@ -111,6 +127,51 @@ export async function sendPrompt(docId, userPrompt) {
 /* ---------- Delete a chat (and its document) ---------- */
 export async function deleteChat(docId) {
   const { data } = await api.delete(`/smart-qa/del-doc/${docId}`);
+  return data;
+}
+
+/* ---------- Document Similarity: compare 2–5 uploaded documents ---------- */
+export async function compareDocuments(files) {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+  const { data } = await api.post("/similarity/compare", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 180000,
+  });
+  return data;
+}
+
+/* ---------- Mock Interview: upload document & generate questions ---------- */
+export async function generateInterviewQuestions({
+  file,
+  difficulty,
+  numQuestions,
+}) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("difficulty", difficulty);
+  formData.append("numQuestions", String(numQuestions));
+
+  const { data } = await api.post("/mock-interview/generate", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 180000,
+  });
+  return data;
+}
+
+/* ---------- Mock Interview: evaluate one answer against the session ---------- */
+export async function evaluateInterviewAnswer({
+  interviewId,
+  question,
+  userAnswer,
+}) {
+  const { data } = await api.post(
+    "/mock-interview/evaluate",
+    { interviewId, question, userAnswer },
+    { timeout: 120000 },
+  );
   return data;
 }
 

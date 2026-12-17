@@ -166,3 +166,38 @@ Protected endpoint for Module 2 (Documents Similarity Calculation) that accepts 
 7. Generates a plain-language 3–6 sentence `explanation` via the main Gemini client (`createSimilarityExplanationPrompt`), falling back to a deterministic summary if generation fails.
 8. Saves the user-specific report to the Firestore `Similarity` collection with `uid`, `docNames` (extensions stripped), `overallScore`, `matchedSections`, `explanation`, and `createdAt` (`SERVER_TIMESTAMP`).
 9. Returns `200 OK` with `data` containing `docNames`, `overallScore`, `matchedSections`, and `explanation`.
+
+---
+
+## 11. `POST /mock-interview/generate`
+
+### Endpoint Description
+Protected endpoint for Module 3 (Conducting Interview) that accepts a single uploaded source document (`.pdf`, `.docx`, `.txt`, or `.md`, max 12 MB) along with `difficulty` (`easy`, `medium`, `hard`, or `mixed`) and `numQuestions` (`1` to `20`), stores the document in Supabase Storage, embeds and indexes its chunks in a dedicated Pinecone namespace, generates personalized source-grounded interview questions, persists a new session in the Firestore `MockInterviews` collection, and returns the session ID and questions.
+
+### Endpoint Execution Flow
+1. Authenticates the caller via `verifyToken` and parses `multipart/form-data` (`file`, `difficulty`, `numQuestions`).
+2. Delegates to `handleGenerateInterview`, which validates the filename and reads the upload incrementally in 1 MB chunks, enforcing `max_file_size_bytes` (12 MB, returning `413` if exceeded or `400` if empty).
+3. Calls `generateInterviewQuestions`, which offloads `process_document` to a worker thread, rejects empty/unreadable files (`422`), and caps chunks at `max_chunks_per_source` (270).
+4. Uploads the raw document bytes to Supabase Storage at `{userId}/{serialNo}` (`setDoc`).
+5. Embeds the chunks in parallel batches of 10 across the 5 rotated Gemini keys (`embedBatch`) and upserts them into a dedicated Pinecone namespace (`interview_{userId}_{serialNo}`), rolling back Supabase on failure.
+6. Builds the length-bounded context (`buildContext`) and interview prompt (`createMockInterviewPrompt`) and calls the main Gemini model in JSON mode (`response_mime_type: application/json`), rolling back Supabase and Pinecone on failure.
+7. Parses and validates the JSON response (`parseJsonObject` and `_normaliseQuestions`), ensuring the exact requested question count and balanced difficulty distribution when `difficulty` is `"mixed"`.
+8. Creates a new session document in the Firestore `MockInterviews` collection with `uid`, `fileName` (extension stripped), `path` (Supabase storage path), `namespace`, `difficulty`, `totalQuestions`, `questions`, `evaluations` (empty list), `overallScore` (`0.0`), `status` (`"in_progress"`), `createdAt`, and `updatedAt` (rolling back Supabase and Pinecone on write failure).
+9. Returns `200 OK` with `data` containing `interviewId` and `questions`.
+
+---
+
+## 12. `POST /mock-interview/evaluate`
+
+### Endpoint Description
+Protected endpoint for Module 3 (Conducting Interview) that grades a candidate's typed or voice-transcribed answer against the source material indexed for an existing mock interview session, updates the session's evaluations, running `overallScore`, and completion `status` in Firestore `MockInterviews`, and returns detailed scoring and feedback.
+
+### Endpoint Execution Flow
+1. Authenticates the caller via `verifyToken` and validates the request body (`EvaluateAnswerRequest`: `interviewId`, `question`, `userAnswer`).
+2. Delegates to `handleEvaluateAnswer`, which calls `evaluateInterviewAnswer`.
+3. Verifies ownership of `MockInterviews/{interviewId}` via `getOwnedInterview` (returning `404` if missing or unauthorized) and reads its dedicated Pinecone `namespace`.
+4. Embeds the interview `question` via `embedBatch` and retrieves the top 8 relevant source chunks from Pinecone (`retrieveChunks`), assembling the evaluation context (`buildContext`).
+5. Builds the grading prompt via `createEvaluationPrompt` (including prompt-injection guards on both source text and candidate answer) and calls the main Gemini model in JSON mode (`response_mime_type: application/json`).
+6. Parses and normalizes the JSON response (`parseJsonObject` and `_normaliseEvaluation`), clamping `score` to `0.0–10.0` in half-point increments and normalizing `correctness` (`correct`, `partial`, `incorrect`), `feedback`, `matchedPoints`, `missingPoints`, and `referenceAnswer`.
+7. Appends the graded turn to `MockInterviews/{interviewId}.evaluations`, recalculates the average `overallScore` across all evaluated turns, updates `status` to `"completed"` once evaluated turns reach `totalQuestions` (otherwise `"in_progress"`), and updates `updatedAt` in Firestore.
+8. Returns `200 OK` with `data` containing `score`, `maxScore`, `correctness`, `feedback`, `matchedPoints`, `missingPoints`, `referenceAnswer`, `overallScore`, and `status`.

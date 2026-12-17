@@ -9,7 +9,13 @@ import {
   Check,
   Trash2,
 } from "lucide-react";
-import { uploadDocument } from "../../Config/api";
+import {
+  uploadDocument,
+  ingestWebLink,
+  ingestYoutube,
+  getUiMessage,
+} from "../../Config/api";
+import { validateDocumentFile } from "../../Common/documentUpload";
 
 /* =========================================================
    Shared shell
@@ -52,24 +58,6 @@ function PopupShell({
 }
 
 /* =========================================================
-   File validation (mirrors backend)
-   ========================================================= */
-const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"];
-const MAX_SIZE_BYTES = 12 * 1024 * 1024; // 12 MB
-
-function validateDocumentFile(file) {
-  const name = file.name.toLowerCase();
-  const okExt = ALLOWED_EXTENSIONS.some((ext) => name.endsWith(ext));
-  if (!okExt) {
-    return "Only .pdf, .docx, .txt, and .md files are supported.";
-  }
-  if (file.size > MAX_SIZE_BYTES) {
-    return "File is too large. Maximum size is 12 MB.";
-  }
-  return null;
-}
-
-/* =========================================================
    1) Document popup — real backend upload
    ========================================================= */
 export function DocumentPopup({ onClose, onAdd }) {
@@ -99,23 +87,11 @@ export function DocumentPopup({ onClose, onAdd }) {
       const response = await uploadDocument(file);
 
       if (!response?.success) {
-        throw new Error(response?.message || "Upload failed.");
+        throw new Error(getUiMessage(response, "Upload failed. Please try again."));
       }
 
-      const meta = response.data;
-
-      // 3. Hand off to ChatsPage
-      onAdd({
-        type: "pdf",
-        label: meta.fileName,
-        serialNo: meta.serialNo,
-        storagePath: meta.storagePath,
-        namespace: meta.namespace,
-        fileSizeBytes: meta.fileSizeBytes,
-        totalWords: meta.totalWords,
-        totalChunks: meta.totalChunks,
-        documentId: meta.documentId,
-      });
+      // 3. Hand off to ChatsPage (reloads real chats from backend)
+      await onAdd(getUiMessage(response, "Document uploaded successfully."));
     } catch (err) {
       setStatus("error");
       setError(err?.message || "Upload failed. Please try again.");
@@ -196,29 +172,40 @@ export function WebsitePopup({ onClose, onAdd }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!url.trim()) return setError("Please enter a website URL.");
+    let normalizedUrl = url.trim();
+    if (!normalizedUrl) return setError("Please enter a website URL.");
+    if (!/^https?:\/\//i.test(normalizedUrl)) {
+      normalizedUrl = `https://${normalizedUrl}`;
+    }
     try {
-      new URL(url);
+      new URL(normalizedUrl);
     } catch {
       return setError("That doesn't look like a valid URL.");
     }
 
     setLoading(true);
-    setTimeout(() => {
-      onAdd({
-        type: "url",
-        label: url.replace(/^https?:\/\//, "").slice(0, 40),
-      });
-    }, 600);
+    try {
+      const response = await ingestWebLink(normalizedUrl);
+      if (!response?.success) {
+        throw new Error(
+          getUiMessage(response, "Failed to import website. Please try again."),
+        );
+      }
+      await onAdd(getUiMessage(response, "Website imported successfully."));
+    } catch (err) {
+      setError(err?.message || "Failed to import website. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <PopupShell
-      onClose={onClose}
+      onClose={loading ? () => {} : onClose}
       icon={Link2}
       title="Add a website"
       subtitle="Paste an article or page URL"
@@ -268,23 +255,44 @@ export function YouTubePopup({ onClose, onAdd }) {
   const isValidYouTube =
     /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+/i.test(url);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!url.trim()) return setError("Please enter a YouTube URL.");
+    let normalizedUrl = url.trim();
+    if (!normalizedUrl) return setError("Please enter a YouTube URL.");
     if (!isValidYouTube)
       return setError("Please enter a valid YouTube video link.");
+    if (!/^https?:\/\//i.test(normalizedUrl)) {
+      normalizedUrl = `https://${normalizedUrl}`;
+    }
 
     setLoading(true);
-    setTimeout(() => {
-      onAdd({ type: "youtube", label: "YouTube video" });
-    }, 600);
+    try {
+      const response = await ingestYoutube(normalizedUrl);
+      if (!response?.success) {
+        throw new Error(
+          getUiMessage(
+            response,
+            "Failed to import YouTube video. Please try again.",
+          ),
+        );
+      }
+      await onAdd(
+        getUiMessage(response, "YouTube video imported successfully."),
+      );
+    } catch (err) {
+      setError(
+        err?.message || "Failed to import YouTube video. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <PopupShell
-      onClose={onClose}
+      onClose={loading ? () => {} : onClose}
       icon={Video}
       title="Add a YouTube video"
       subtitle="Paste a YouTube video link"

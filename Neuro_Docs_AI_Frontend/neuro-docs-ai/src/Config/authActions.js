@@ -18,21 +18,6 @@ export function getAuthErrorMessage(error) {
 
 export async function signInWithGoogle() {
   const { user } = await signInWithPopup(auth, googleProvider);
-
-  // 🔑 Get the Firebase ID token and log it
-  try {
-    const token = await user.getIdToken();
-    console.log("🔐 Firebase ID Token:", token);
-
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    console.log("📋 Token payload:", payload);
-
-    const expiresAt = new Date(payload.exp * 1000).toLocaleTimeString();
-    console.log("⏰ Token expires at:", expiresAt);
-  } catch (err) {
-    console.error("Failed to get ID token:", err);
-  }
-
   return user;
 }
 

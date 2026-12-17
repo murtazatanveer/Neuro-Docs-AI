@@ -17,6 +17,7 @@ from Configuration.config import settings
 
 from Routes.smartQaRoutes import router as smartQaRouter
 from Routes.similarityRoutes import router as similarityRouter
+from Routes.mockInterviewRoutes import router as mockInterviewRouter
 
 # LIFESPAN
 @asynccontextmanager
@@ -127,3 +128,4 @@ def root():
 
 app.include_router(smartQaRouter)
 app.include_router(similarityRouter)
+app.include_router(mockInterviewRouter)

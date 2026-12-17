@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 
 import ChatSidebar from "./components/ChatSidebar";
 import ChatHeader from "./components/ChatHeader";
@@ -26,6 +26,7 @@ import {
   getChatHistory,
   sendPrompt,
   deleteChat,
+  getUiMessage,
 } from "../Config/api";
 import { DESKTOP_QUERY, isDesktop } from "./utils/helpers";
 import { typewrite } from "./utils/typewriter";
@@ -106,6 +107,7 @@ export default function ChatsPage() {
   const [historyError, setHistoryError] = useState("");
 
   const [sendError, setSendError] = useState("");
+  const [statusNotice, setStatusNotice] = useState("");
 
   /* Delete state — for spinner in the popup */
   const [deleting, setDeleting] = useState(false);
@@ -124,7 +126,9 @@ export default function ChatsPage() {
     try {
       const response = await getChats();
       if (!response?.success) {
-        throw new Error(response?.message || "Failed to fetch chats.");
+        throw new Error(
+          getUiMessage(response, "Couldn't load your chats. Please try again."),
+        );
       }
       const list = response.data?.chats ?? [];
       const mapped = list.map(mapBackendChat);
@@ -151,7 +155,12 @@ export default function ChatsPage() {
     try {
       const response = await getChatHistory(docId);
       if (!response?.success) {
-        throw new Error(response?.message || "Failed to fetch history.");
+        throw new Error(
+          getUiMessage(
+            response,
+            "Couldn't load chat history. Please try again.",
+          ),
+        );
       }
       const backendHistory = response.data?.history ?? [];
       const orderedOldestFirst = [...backendHistory].reverse();
@@ -176,6 +185,13 @@ export default function ChatsPage() {
     loadHistory(activeChat.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
+
+  /* Auto-dismiss success notice */
+  useEffect(() => {
+    if (!statusNotice) return;
+    const timer = setTimeout(() => setStatusNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [statusNotice]);
 
   /* Auto-scroll */
   useEffect(() => {
@@ -263,7 +279,9 @@ export default function ChatsPage() {
       const response = await deleteChat(idToDelete);
 
       if (!response?.success) {
-        throw new Error(response?.message || "Failed to delete chat.");
+        throw new Error(
+          getUiMessage(response, "Couldn't delete chat. Please try again."),
+        );
       }
 
       /* Remove from state — sidebar updates instantly */
@@ -273,6 +291,7 @@ export default function ChatsPage() {
         return remaining;
       });
       setPendingDeleteId(null);
+      setStatusNotice(getUiMessage(response, "Chat deleted."));
     } catch (err) {
       setSendError(err?.message || "Failed to delete chat. Try again.");
       /* Keep the popup open so the user can retry */
@@ -287,36 +306,12 @@ export default function ChatsPage() {
   };
 
   /* =========================================================
-     Sources
+     Sources — reload from backend after any upload/ingest
      ========================================================= */
-  const handleAddSource = (source) => {
-    setChats((prev) =>
-      prev.map((c) => {
-        if (c.id !== activeId) return c;
-
-        const nextSources = [...c.sources, source];
-        const nextTitle =
-          source.type === "pdf" && source.label ? source.label : c.title;
-
-        /* Promote local id → real backend documentId after upload */
-        const newChatId = source.documentId || c.id;
-
-        return {
-          ...c,
-          id: newChatId,
-          sources: nextSources,
-          ready: true,
-          title: nextTitle,
-          historyLoaded: !!source.documentId,
-        };
-      }),
-    );
-
-    if (source.documentId) {
-      setActiveId(source.documentId);
-    }
-
+  const handleAddSource = async (noticeMessage) => {
     setOpenModal(null);
+    if (noticeMessage) setStatusNotice(noticeMessage);
+    await loadChats();
   };
 
   const handleRemoveSource = (index) => {
@@ -369,7 +364,9 @@ export default function ChatsPage() {
       const response = await sendPrompt(sendingId, promptText);
 
       if (!response?.success) {
-        throw new Error(response?.message || "Failed to get response.");
+        throw new Error(
+          getUiMessage(response, "Failed to get a response. Please try again."),
+        );
       }
 
       const fullText = String(response?.data?.answer ?? "");
@@ -574,6 +571,15 @@ export default function ChatsPage() {
             </div>
           )}
         </div>
+
+        {statusNotice && (
+          <div className="shrink-0 mx-3 sm:mx-6 mb-2">
+            <div className="max-w-3xl mx-auto flex items-start gap-2 px-3 py-2 rounded-lg bg-primary-fade border border-primary/25 text-primary text-xs">
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{statusNotice}</span>
+            </div>
+          </div>
+        )}
 
         {sendError && (
           <div className="shrink-0 mx-3 sm:mx-6 mb-2">

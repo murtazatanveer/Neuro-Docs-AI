@@ -1,0 +1,1 @@
+Do NOT run `npm run build` or generate `dist/` in Neuro_Docs_AI_Frontend/neuro-docs-ai unless the user explicitly asks to generate a build.

@@ -8,6 +8,8 @@ import PublicOnlyRoute from "./Config/PublicOnlyRoute";
 import SignupPage from "./SignupPage/SignupPage";
 import LoginPage from "./LoginPage/LoginPage";
 import ChatsPage from "./ChatsPage/ChatsPage";
+import MockInterviewPage from "./MockInterviewPage/MockInterviewPage";
+import SimilarityPage from "./SimilarityPage/SimilarityPage";
 
 export default function App() {
   useAuthListener();
@@ -22,6 +24,8 @@ export default function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/chats" element={<ChatsPage />} />
+          <Route path="/compare" element={<SimilarityPage />} />
+          <Route path="/interview" element={<MockInterviewPage />} />
         </Route>
 
         <Route path="/" element={<Navigate to="/signup" replace />} />

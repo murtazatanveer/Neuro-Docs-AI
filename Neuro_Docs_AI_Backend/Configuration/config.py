@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     gemini_main_api_key: str
 
     embedding_model: str
+    embedding_dimension: int = 3072
     llm_model: str
 
     # Pinecone
