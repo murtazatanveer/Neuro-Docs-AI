@@ -4,12 +4,16 @@ import re
 from urllib.parse import urlparse, parse_qs
 
 import httpx
+from google.genai import types
 from youtube_transcript_api import (
     YouTubeTranscriptApi,
     TranscriptsDisabled,
     NoTranscriptFound,
     VideoUnavailable,
 )
+
+from Configuration.config import settings
+from Configuration.gemini_client import get_gemini_main_client
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +142,64 @@ async def _fetchTranscript(videoId: str) -> tuple[str, str]:
 
 
 # ═══════════════════════════════════════════════════════════════
+# STEP 3.5 — FALLBACK: GEMINI NATIVE YOUTUBE EXTRACTION
+# ═══════════════════════════════════════════════════════════════
+GEMINI_YOUTUBE_PROMPT = (
+    "Provide a complete, detailed English transcript of all spoken content in this "
+    "YouTube video. Include all explanations, key concepts, definitions, examples, "
+    "and important details mentioned so any specific question about the video can be "
+    "answered accurately. Output plain text only without introductory remarks."
+)
+GEMINI_FALLBACK_MODEL = "gemini-2.5-flash"
+
+
+async def _fetchTranscriptViaGemini(videoId: str) -> tuple[str, str]:
+    watchUrl = f"https://www.youtube.com/watch?v={videoId}"
+    client = get_gemini_main_client()
+    models_to_try = [settings.llm_model]
+    if settings.llm_model != GEMINI_FALLBACK_MODEL:
+        models_to_try.append(GEMINI_FALLBACK_MODEL)
+
+    last_err: Exception | None = None
+    for model in models_to_try:
+        try:
+            response = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=model,
+                    contents=types.Content(
+                        parts=[
+                            types.Part(file_data=types.FileData(file_uri=watchUrl)),
+                            types.Part(text=GEMINI_YOUTUBE_PROMPT),
+                        ]
+                    ),
+                ),
+                timeout=90,
+            )
+            text = (response.text or "").strip()
+            if text:
+                logger.info(
+                    "Gemini YouTube fallback succeeded for videoId=%s using model=%s (%d words)",
+                    videoId,
+                    model,
+                    len(text.split()),
+                )
+                return text, "en"
+        except Exception as exc:
+            last_err = exc
+            logger.warning(
+                "Gemini YouTube fallback failed for videoId=%s with model=%s (%s: %s)",
+                videoId,
+                model,
+                type(exc).__name__,
+                exc,
+            )
+
+    if last_err is not None:
+        raise last_err
+    return "", ""
+
+
+# ═══════════════════════════════════════════════════════════════
 # STEP 4 — FALLBACK: FETCH DESCRIPTION
 # ═══════════════════════════════════════════════════════════════
 async def _fetchDescription(videoId: str) -> str:
@@ -169,8 +231,13 @@ async def _fetchDescription(videoId: str) -> str:
             return m.group(1).strip()
 
         return ""
-    except Exception:
-        logger.warning("Description fallback failed for videoId=%s", videoId)
+    except Exception as exc:
+        logger.warning(
+            "Description fallback failed for videoId=%s (%s: %s)",
+            videoId,
+            type(exc).__name__,
+            exc,
+        )
         return ""
 
 
@@ -196,6 +263,7 @@ async def fetchYoutubeContent(url: str) -> dict:
     text = ""
     source = ""
     language = ""
+    transcript_failed_unexpectedly = False
 
     # ── Try transcript waterfall ──
     try:
@@ -205,11 +273,26 @@ async def fetchYoutubeContent(url: str) -> dict:
     except VideoUnavailable:
         raise ValueError("YouTube video is unavailable (private or removed).")
     except (TranscriptsDisabled, NoTranscriptFound):
-        pass
-    except Exception:
-        logger.warning("Transcript fetch failed for videoId=%s; trying description fallback", videoId)
+        logger.info("No YouTube captions available for videoId=%s; trying Gemini fallback", videoId)
+    except Exception as exc:
+        transcript_failed_unexpectedly = True
+        logger.warning(
+            "Transcript fetch failed for videoId=%s (%s: %s); trying Gemini fallback",
+            videoId,
+            type(exc).__name__,
+            exc,
+        )
 
-    # ── Fallback: description ──
+    # ── Fallback 1: Gemini native YouTube extraction (cloud-safe on Render) ──
+    if not text:
+        try:
+            text, language = await _fetchTranscriptViaGemini(videoId)
+            if text:
+                source = "gemini_transcript"
+        except Exception:
+            pass
+
+    # ── Fallback 2: description ──
     if not text:
         text = await _fetchDescription(videoId)
         if text:
@@ -217,6 +300,10 @@ async def fetchYoutubeContent(url: str) -> dict:
             language = "en"
 
     if not text:
+        if transcript_failed_unexpectedly:
+            raise ValueError(
+                "We couldn't extract the transcript for this YouTube video right now. Please try again in a moment or try another video."
+            )
         raise ValueError("We couldn't find any captions or readable text for this YouTube video. Please try another video that has captions or a description.")
 
     return {
