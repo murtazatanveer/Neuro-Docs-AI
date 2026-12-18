@@ -1,54 +1,47 @@
-import { useState } from "react";
-import {
-  X,
-  Loader2,
-  Upload,
-  FileText,
-  Link2,
-  Video,
-  Check,
-  Trash2,
-} from "lucide-react";
+import { useState, useEffect } from "react";
 import {
   uploadDocument,
   ingestWebLink,
   ingestYoutube,
   getUiMessage,
-} from "../../Config/api";
-import { validateDocumentFile } from "../../Common/documentUpload";
+} from "../../Configuration/api";
+import { validateDocumentFile } from "../../Common/Utils/documentUpload";
 
 /* =========================================================
-   Shared shell
+   Shared modal shell (blurred backdrop, overscroll-contain)
    ========================================================= */
-function PopupShell({
-  children,
-  onClose,
-  icon: Icon,
-  title,
-  subtitle,
-  accentColor = "text-primary",
-}) {
+function PopupShell({ children, onClose, title, subtitle }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-overlay animate-fade-in">
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-card rounded-2xl shadow-brand-lg border border-border-default p-5 sm:p-6 animate-scale-in">
-        <div className="flex items-start justify-between mb-5">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-lg bg-primary-fade flex items-center justify-center shrink-0">
-              <Icon className={`w-5 h-5 ${accentColor}`} />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-text-primary">
-                {title}
-              </h2>
-              <p className="text-xs text-text-secondary mt-0.5">{subtitle}</p>
-            </div>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-overlay backdrop-blur-sm animate-fade-in">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain bg-card border border-border-default rounded-xl shadow-modal p-6 animate-scale-in"
+      >
+        <div className="flex items-start justify-between gap-3 mb-6">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-brand leading-normal">
+              {title}
+            </h2>
+            <p className="text-xs font-normal leading-normal text-text-secondary mt-1">
+              {subtitle}
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-8 h-8 -mr-1.5 -mt-1 rounded-lg flex items-center justify-center text-text-light hover:text-text-primary hover:bg-bg-light transition-colors"
-            aria-label="Close"
+            className="px-3 py-1.5 rounded-lg border border-border-default text-xs font-medium leading-none text-text-secondary hover:text-text-primary hover:bg-bg-light active:scale-[0.98] transition-[background-color,color,transform] duration-150 shrink-0 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            Close
           </button>
         </div>
         {children}
@@ -58,10 +51,10 @@ function PopupShell({
 }
 
 /* =========================================================
-   1) Document popup — real backend upload
+   1) Document popup
    ========================================================= */
 export function DocumentPopup({ onClose, onAdd }) {
-  const [status, setStatus] = useState("idle"); // "idle" | "uploading" | "error"
+  const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [currentFileName, setCurrentFileName] = useState("");
 
@@ -72,7 +65,6 @@ export function DocumentPopup({ onClose, onAdd }) {
     setError("");
     setCurrentFileName(file.name);
 
-    // 1. Client-side validation
     const validationError = validateDocumentFile(file);
     if (validationError) {
       setStatus("error");
@@ -80,17 +72,17 @@ export function DocumentPopup({ onClose, onAdd }) {
       return;
     }
 
-    // 2. Upload
     setStatus("uploading");
 
     try {
       const response = await uploadDocument(file);
 
       if (!response?.success) {
-        throw new Error(getUiMessage(response, "Upload failed. Please try again."));
+        throw new Error(
+          getUiMessage(response, "Upload failed. Please try again."),
+        );
       }
 
-      // 3. Hand off to ChatsPage (reloads real chats from backend)
       await onAdd(getUiMessage(response, "Document uploaded successfully."));
     } catch (err) {
       setStatus("error");
@@ -103,40 +95,37 @@ export function DocumentPopup({ onClose, onAdd }) {
   return (
     <PopupShell
       onClose={busy ? () => {} : onClose}
-      icon={FileText}
       title="Upload a document"
-      subtitle="PDF, DOCX, TXT, MD — up to 12 MB"
+      subtitle="PDF, DOCX, TXT, MD · up to 12 MB"
     >
       <label className={`block ${busy ? "cursor-wait" : "cursor-pointer"}`}>
         <div
-          className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
+          className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors duration-200 ${
             busy
               ? "border-primary bg-primary-fade"
-              : "border-border-default hover:border-primary hover:bg-primary-fade"
+              : "border-border-input bg-bg hover:border-primary hover:bg-primary-fade"
           }`}
         >
           {busy ? (
             <>
-              <Loader2 className="w-7 h-7 text-primary mx-auto mb-2 animate-spin" />
               <div className="text-sm font-medium text-text-primary">
-                Uploading & embedding…
+                Uploading and indexing…
               </div>
               {currentFileName && (
-                <div className="text-xs text-text-secondary mt-1 truncate max-w-[240px] mx-auto">
+                <div className="text-xs text-text-secondary mt-1 truncate max-w-60 mx-auto">
                   {currentFileName}
                 </div>
               )}
-              <div className="text-[11px] text-text-light mt-2">
-                This can take a few seconds for larger documents.
+              <div className="text-xs text-text-light mt-2">
+                Larger documents can take a few seconds
               </div>
             </>
           ) : (
             <>
-              <Upload className="w-7 h-7 text-primary mx-auto mb-2" />
               <div className="text-sm font-medium text-text-primary">
-                Click to upload
+                Choose a file
               </div>
-              <div className="text-xs text-text-light mt-1">
+              <div className="text-xs text-text-secondary mt-1">
                 PDF, DOCX, TXT, MD · max 12 MB
               </div>
             </>
@@ -144,6 +133,7 @@ export function DocumentPopup({ onClose, onAdd }) {
         </div>
         <input
           type="file"
+          name="document"
           accept=".pdf,.docx,.txt,.md"
           onChange={handleFile}
           className="hidden"
@@ -152,13 +142,17 @@ export function DocumentPopup({ onClose, onAdd }) {
       </label>
 
       {error && (
-        <div className="mt-3 px-3 py-2 rounded-lg bg-error/10 border border-error/30 text-error text-xs">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="mt-3 rounded-xl border border-[#ef4444]/60 bg-[#991b1b] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
+        >
           {error}
         </div>
       )}
 
-      <p className="mt-3 text-xs text-text-light text-center">
-        Content is processed locally and indexed for this chat only.
+      <p className="mt-4 text-xs text-text-light text-center">
+        Indexed privately for this conversation
       </p>
     </PopupShell>
   );
@@ -178,14 +172,19 @@ export function WebsitePopup({ onClose, onAdd }) {
 
     let normalizedUrl = url.trim();
     if (!normalizedUrl) return setError("Please enter a website URL.");
-    if (!/^https?:\/\//i.test(normalizedUrl)) {
+    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(normalizedUrl)) {
       normalizedUrl = `https://${normalizedUrl}`;
     }
+    let parsed;
     try {
-      new URL(normalizedUrl);
+      parsed = new URL(normalizedUrl);
     } catch {
       return setError("That doesn't look like a valid URL.");
     }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return setError("Only http and https website links are supported.");
+    }
+    normalizedUrl = parsed.href;
 
     setLoading(true);
     try {
@@ -206,38 +205,44 @@ export function WebsitePopup({ onClose, onAdd }) {
   return (
     <PopupShell
       onClose={loading ? () => {} : onClose}
-      icon={Link2}
       title="Add a website"
-      subtitle="Paste an article or page URL"
+      subtitle="Paste a website URL"
     >
       <form onSubmit={handleSubmit}>
-        <label className="block text-xs font-medium text-text-primary mb-1.5">
+        <label
+          htmlFor="website-url-input"
+          className="block text-xs font-bold leading-normal text-text-secondary mb-2"
+        >
           Website URL
         </label>
         <input
-          type="text"
+          id="website-url-input"
+          name="websiteUrl"
+          type="url"
+          autoComplete="off"
+          spellCheck={false}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/article"
-          autoFocus
-          className="w-full px-3.5 py-2.5 rounded-lg bg-input border border-border-default text-base sm:text-sm text-text-primary placeholder:text-text-light focus:border-border-focused focus:outline-none focus:ring-4 focus:ring-primary/15 transition"
+          placeholder="https://example.com/article…"
+          className="w-full px-3 py-2.5 rounded-lg bg-input border border-border-input text-base sm:text-sm text-text-primary placeholder:text-text-light focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors duration-150"
         />
 
-        {error && <p className="mt-2 text-xs text-error">{error}</p>}
+        {error && (
+          <p
+            role="alert"
+            aria-live="polite"
+            className="mt-3 rounded-xl border border-[#ef4444]/60 bg-[#991b1b] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
+          >
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 w-full py-2.5 rounded-lg bg-primary hover:bg-primary-dark active:scale-[0.99] text-white text-sm font-semibold transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+          className="mt-5 w-full py-2.5 px-5 rounded-full bg-primary hover:bg-primary-dark active:scale-[0.98] text-white text-sm font-medium leading-none transition-[background-color,transform] duration-150 disabled:opacity-60 flex items-center justify-center cursor-pointer"
         >
-          {loading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Extracting…
-            </>
-          ) : (
-            "Add Website"
-          )}
+          {loading ? "Extracting…" : "Add website"}
         </button>
       </form>
     </PopupShell>
@@ -247,29 +252,56 @@ export function WebsitePopup({ onClose, onAdd }) {
 /* =========================================================
    3) YouTube popup
    ========================================================= */
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "youtu.be",
+]);
+
+function parseYoutubeUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return null;
+  const candidate = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    if (!YOUTUBE_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return null;
+    }
+    if (!parsed.pathname || parsed.pathname === "/") {
+      return null;
+    }
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
 export function YouTubePopup({ onClose, onAdd }) {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const isValidYouTube =
-    /^(https?:\/\/)?(www\.)?(youtube\.com|youtu\.be)\/.+/i.test(url);
+  const parsedYoutubeUrl = parseYoutubeUrl(url);
+  const isValidYouTube = Boolean(parsedYoutubeUrl);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    let normalizedUrl = url.trim();
-    if (!normalizedUrl) return setError("Please enter a YouTube URL.");
-    if (!isValidYouTube)
+    if (!url.trim()) return setError("Please enter a YouTube URL.");
+    if (!parsedYoutubeUrl) {
       return setError("Please enter a valid YouTube video link.");
-    if (!/^https?:\/\//i.test(normalizedUrl)) {
-      normalizedUrl = `https://${normalizedUrl}`;
     }
 
     setLoading(true);
     try {
-      const response = await ingestYoutube(normalizedUrl);
+      const response = await ingestYoutube(parsedYoutubeUrl);
       if (!response?.success) {
         throw new Error(
           getUiMessage(
@@ -293,53 +325,52 @@ export function YouTubePopup({ onClose, onAdd }) {
   return (
     <PopupShell
       onClose={loading ? () => {} : onClose}
-      icon={Video}
       title="Add a YouTube video"
       subtitle="Paste a YouTube video link"
-      accentColor="text-error"
     >
       <form onSubmit={handleSubmit}>
-        <label className="block text-xs font-medium text-text-primary mb-1.5">
+        <label
+          htmlFor="youtube-url-input"
+          className="block text-xs font-bold leading-normal text-text-secondary mb-2"
+        >
           YouTube URL
         </label>
         <input
-          type="text"
+          id="youtube-url-input"
+          name="youtubeUrl"
+          type="url"
+          autoComplete="off"
+          spellCheck={false}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://youtube.com/watch?v=…"
-          autoFocus
-          className="w-full px-3.5 py-2.5 rounded-lg bg-input border border-border-default text-base sm:text-sm text-text-primary placeholder:text-text-light focus:border-border-focused focus:outline-none focus:ring-4 focus:ring-primary/15 transition"
+          className="w-full px-3 py-2.5 rounded-lg bg-input border border-border-input text-base sm:text-sm text-text-primary placeholder:text-text-light focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 transition-colors duration-150"
         />
 
-        <div className="flex items-center gap-2 mt-2 text-xs text-text-light">
+        <div className="mt-2 text-xs text-text-secondary">
           {isValidYouTube ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-primary" />
-              <span className="text-primary">Valid YouTube link</span>
-            </>
+            <span className="text-brand font-medium">Valid YouTube link</span>
           ) : (
-            <>
-              <Video className="w-3.5 h-3.5" />
-              <span>Paste a YouTube video URL</span>
-            </>
+            <span>Paste a YouTube video URL</span>
           )}
         </div>
 
-        {error && <p className="mt-2 text-xs text-error">{error}</p>}
+        {error && (
+          <p
+            role="alert"
+            aria-live="polite"
+            className="mt-3 rounded-xl border border-[#ef4444]/60 bg-[#991b1b] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
+          >
+            {error}
+          </p>
+        )}
 
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 w-full py-2.5 rounded-lg bg-primary hover:bg-primary-dark active:scale-[0.99] text-white text-sm font-semibold transition-all disabled:opacity-60 flex items-center justify-center gap-2"
+          className="mt-5 w-full py-2.5 px-5 rounded-full bg-primary hover:bg-primary-dark active:scale-[0.98] text-white text-sm font-medium leading-none transition-[background-color,transform] duration-150 disabled:opacity-60 flex items-center justify-center cursor-pointer"
         >
-          {loading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Fetching transcript…
-            </>
-          ) : (
-            "Add YouTube Video"
-          )}
+          {loading ? "Fetching transcript…" : "Add YouTube video"}
         </button>
       </form>
     </PopupShell>
@@ -347,53 +378,44 @@ export function YouTubePopup({ onClose, onAdd }) {
 }
 
 /* =========================================================
-   4) Confirm delete popup
+   4) Confirm delete popup (blurred backdrop)
    ========================================================= */
 export function ConfirmDeletePopup({ onCancel, onConfirm, loading = false }) {
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-overlay animate-fade-in">
-      <div className="w-full max-w-sm bg-card rounded-2xl shadow-brand-lg border border-border-default p-6 animate-scale-in">
-        <div className="flex items-start gap-3 mb-5">
-          <div className="w-10 h-10 rounded-lg bg-error/10 flex items-center justify-center shrink-0">
-            {loading ? (
-              <Loader2 className="w-5 h-5 text-error animate-spin" />
-            ) : (
-              <Trash2 className="w-5 h-5 text-error" />
-            )}
-          </div>
-          <div>
-            <h2 className="text-base font-semibold text-text-primary">
-              {loading ? "Deleting chat…" : "Delete this chat?"}
-            </h2>
-            <p className="text-xs text-text-secondary mt-0.5">
-              {loading
-                ? "Please wait while we remove the document and its history."
-                : "This action can't be undone. The chat and its sources will be removed."}
-            </p>
-          </div>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-overlay backdrop-blur-sm animate-fade-in">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Delete conversation"
+        className="w-full max-w-sm bg-card border border-border-default rounded-xl shadow-modal p-6 overscroll-contain animate-scale-in"
+      >
+        <div className="mb-6">
+          <h2 className="text-base font-bold leading-normal text-text-primary">
+            {loading ? "Deleting conversation…" : "Delete this conversation?"}
+          </h2>
+          <p className="text-xs font-normal text-text-secondary mt-1 leading-normal">
+            {loading
+              ? "Removing the attached source and chat history"
+              : "This action can't be undone. The conversation and its source will be permanently removed."}
+          </p>
         </div>
 
         <div className="flex gap-2 justify-end">
           <button
+            type="button"
             onClick={onCancel}
             disabled={loading}
-            className="px-4 py-2 rounded-lg border border-border-default text-sm font-medium text-text-primary hover:bg-bg-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-5 py-2 rounded-full border border-border-default text-sm font-medium leading-none text-text-primary hover:bg-bg-light active:scale-[0.98] transition-[background-color,transform] duration-150 disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="px-4 py-2 rounded-lg bg-error hover:bg-error/90 active:scale-[0.98] text-white text-sm font-semibold transition-all disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2 min-w-[96px] justify-center"
+            className="px-5 py-2 rounded-full bg-error hover:opacity-90 active:scale-[0.98] text-white text-sm font-medium leading-none transition-[opacity,transform] duration-150 disabled:opacity-60 flex items-center min-w-24 justify-center cursor-pointer"
           >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Deleting…
-              </>
-            ) : (
-              "Delete"
-            )}
+            {loading ? "Deleting…" : "Delete"}
           </button>
         </div>
       </div>

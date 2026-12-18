@@ -81,6 +81,55 @@ async def queryDocs(
         yield doc
 
 
+async def queryDocsPaginated(
+    collection: str,
+    field: Optional[str] = None,
+    op: Optional[str] = None,
+    value=None,
+    orderBy: Optional[str] = None,
+    direction: str = "DESC",
+    limit: int = 5,
+    cursor: Optional[str] = None,
+) -> tuple[list, Optional[str], bool]:
+    """
+    Cursor-paginated Firestore query using start_after(cursor_snapshot).
+
+    Fetches limit + 1 documents to determine `hasMore` without a separate count query.
+    Validates that `cursor` exists and matches the equality filter when provided.
+    """
+    safeLimit = max(1, min(50, int(limit or 5)))
+    db = get_db()
+    query = db.collection(collection)
+
+    if field and op:
+        query = query.where(filter=FieldFilter(field, op, value))
+
+    if orderBy:
+        dirConst = (
+            firestore.Query.DESCENDING
+            if direction.upper() == "DESC"
+            else firestore.Query.ASCENDING
+        )
+        query = query.order_by(orderBy, direction=dirConst)
+
+    if cursor:
+        cursorSnap = await db.collection(collection).document(cursor).get()
+        if not cursorSnap.exists:
+            raise ValueError("Invalid pagination cursor")
+        if field and op == "==" and (cursorSnap.to_dict() or {}).get(field) != value:
+            raise ValueError("Invalid pagination cursor")
+        query = query.start_after(cursorSnap)
+
+    query = query.limit(safeLimit + 1)
+    docs = [doc async for doc in query.stream()]
+
+    hasMore = len(docs) > safeLimit
+    pageDocs = docs[:safeLimit]
+    nextCursor = pageDocs[-1].id if hasMore and pageDocs else None
+
+    return pageDocs, nextCursor, hasMore
+
+
 async def deleteDocsByFilter(collection: str, field: str, op: str, value) -> int:
     """
     Delete all documents matching a simple filter.

@@ -1,140 +1,213 @@
 @import "tailwindcss";
 
 /* ============================================================
-   NeuroDocs AI — Design Tokens
-   Brand: Forest Brew #1D2E1B · Supportive Green #468432
-          Tea Mist #C8D2A6 · Error #FF3F33 · Success #FFDE42
+   NeuroDocs AI — Starbucks Design System (Light + Dark)
+   Reference: .agents/skills/starbucks-design/references/DESIGN.md
+   Four-tier greens:
+     Starbucks Green #006241 · Green Accent #00754A
+     House Green #1E3932     · Green Uplift #2B5148
+     Green Light #D4E9E2     · Gold (Ceremony) #CBA258
+   Surfaces:
+     Neutral Warm #F2F0EB · Ceramic #EDEBE9 · White #FFFFFF
    ============================================================ */
+
+:root {
+  /* ---------- Four-Tier Brand Greens ---------- */
+  --sb-brand: #006241; /* Starbucks Green: H1 & brand headings */
+  --sb-primary: #00754a; /* Green Accent: primary pill CTAs & Frap */
+  --sb-primary-dark: #005c3a; /* Hover / pressed Green Accent */
+  --sb-house: #1e3932; /* House Green: feature bands & hero surfaces */
+  --sb-uplift: #2b5148; /* Green Uplift: secondary dark-green accent */
+  --sb-primary-fade: #d4e9e2; /* Green Light: mint wash & active tints */
+
+  /* ---------- Ceremony Gold (Status / Milestones Only) ---------- */
+  --sb-gold: #cba258;
+  --sb-gold-light: #dfc49d;
+  --sb-gold-surface: #faf6ee;
+  --sb-ai-yellow: #eab308;
+
+  /* ---------- Neutral Surfaces ---------- */
+  --sb-bg: #ffffff; /* Pure White: primary page canvas */
+  --sb-bg-light: #ffffff; /* Pure White: secondary zones & bars */
+  --sb-bg-cool: #ffffff; /* Pure White: dropdowns & utility wraps */
+  --sb-bg-gray: #f0f0f0; /* Progress tracks & skeleton fills */
+  --sb-card: #ffffff; /* Pure White cards & modals */
+  --sb-input: #ffffff;
+  --sb-sidebar: #ffffff;
+  --sb-sidebar-hover: #f5f5f5;
+
+  /* ---------- Text (Warm Soft Black — never pure #000) ---------- */
+  --sb-text-primary: rgba(0, 0, 0, 0.87);
+  --sb-text-secondary: rgba(0, 0, 0, 0.58);
+  --sb-text-light: rgba(0, 0, 0, 0.44);
+  --sb-rewards-text: #33433d;
+
+  /* ---------- Borders ---------- */
+  --sb-border-default: rgba(0, 0, 0, 0.11);
+  --sb-border-input: #d6dbde;
+  --sb-border-focused: #00754a;
+  --sb-border-error: #c82014;
+
+  /* ---------- Semantic ---------- */
+  --sb-error: #c82014;
+  --sb-error-bg: rgba(200, 32, 20, 0.06);
+  --sb-warning: #b58200;
+  --sb-warning-bg: rgba(251, 188, 5, 0.14);
+  --sb-info: #006241;
+  --sb-disabled-bg: #e2dfda;
+  --sb-disabled-text: rgba(0, 0, 0, 0.36);
+
+  /* ---------- Overlays & Elevation (Whisper-Soft Layered) ---------- */
+  --sb-overlay: rgba(30, 57, 50, 0.48);
+  --sb-shadow-card:
+    0px 0px 0.5px 0px rgba(0, 0, 0, 0.14),
+    0px 1px 1px 0px rgba(0, 0, 0, 0.24);
+  --sb-shadow-nav:
+    0 1px 3px rgba(0, 0, 0, 0.1),
+    0 2px 2px rgba(0, 0, 0, 0.06),
+    0 0 2px rgba(0, 0, 0, 0.07);
+  --sb-shadow-frap:
+    0 0 6px rgba(0, 0, 0, 0.24),
+    0 8px 12px rgba(0, 0, 0, 0.14);
+  --sb-shadow-modal:
+    0 4px 16px rgba(0, 0, 0, 0.12),
+    0 12px 32px rgba(0, 0, 0, 0.16);
+  --sb-scroll-thumb: rgba(30, 57, 50, 0.24);
+  --sb-scroll-thumb-hover: rgba(30, 57, 50, 0.42);
+}
+
+/* ============================================================
+   Starbucks Espresso Dark Mode (html[data-theme="dark"])
+   ============================================================ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --sb-brand: #4bc294;
+  --sb-primary: #008c5a;
+  --sb-primary-dark: #00a56b;
+  --sb-house: #0d1714;
+  --sb-uplift: #1f3b34;
+  --sb-primary-fade: rgba(0, 140, 90, 0.18);
+
+  --sb-gold: #d9b46c;
+  --sb-gold-light: #e7cb93;
+  --sb-gold-surface: rgba(203, 162, 88, 0.11);
+  --sb-ai-yellow: #facc15;
+
+  --sb-bg: #111c19;
+  --sb-bg-light: #162420;
+  --sb-bg-cool: #1b2d28;
+  --sb-bg-gray: #223731;
+  --sb-card: #1b2d28;
+  --sb-input: #14221e;
+  --sb-sidebar: #14221e;
+  --sb-sidebar-hover: #1d312b;
+
+  --sb-text-primary: rgba(255, 255, 255, 0.92);
+  --sb-text-secondary: rgba(255, 255, 255, 0.68);
+  --sb-text-light: rgba(255, 255, 255, 0.46);
+  --sb-rewards-text: #c2ddd2;
+
+  --sb-border-default: rgba(255, 255, 255, 0.11);
+  --sb-border-input: rgba(255, 255, 255, 0.16);
+  --sb-border-focused: #00a56b;
+  --sb-border-error: #f05449;
+
+  --sb-error: #f05449;
+  --sb-error-bg: rgba(240, 84, 73, 0.14);
+  --sb-warning: #f5c242;
+  --sb-warning-bg: rgba(245, 194, 66, 0.14);
+  --sb-info: #4bc294;
+  --sb-disabled-bg: #223530;
+  --sb-disabled-text: rgba(255, 255, 255, 0.34);
+
+  --sb-overlay: rgba(0, 0, 0, 0.65);
+  --sb-shadow-card:
+    0px 0px 0.5px 0px rgba(0, 0, 0, 0.4),
+    0px 1px 2px 0px rgba(0, 0, 0, 0.5);
+  --sb-shadow-nav:
+    0 1px 3px rgba(0, 0, 0, 0.35),
+    0 2px 4px rgba(0, 0, 0, 0.22);
+  --sb-shadow-frap:
+    0 0 8px rgba(0, 0, 0, 0.45),
+    0 8px 16px rgba(0, 0, 0, 0.35);
+  --sb-shadow-modal:
+    0 6px 24px rgba(0, 0, 0, 0.45),
+    0 16px 40px rgba(0, 0, 0, 0.5);
+  --sb-scroll-thumb: rgba(255, 255, 255, 0.18);
+  --sb-scroll-thumb-hover: rgba(255, 255, 255, 0.32);
+}
+
 @theme {
-  /* ---------- Primary (Supportive Green) — actions & highlights ---------- */
-  --color-primary: #468432;
-  --color-primary-dark: #356826; /* hover / pressed shade of primary */
-  --color-primary-light: #5f9c49;
-  --color-primary-fade: #eef3e3; /* very light tinted surface */
+  /* ---------- Brand & Greens ---------- */
+  --color-brand: var(--sb-brand);
+  --color-primary: var(--sb-primary);
+  --color-primary-dark: var(--sb-primary-dark);
+  --color-primary-fade: var(--sb-primary-fade);
+  --color-house: var(--sb-house);
+  --color-uplift: var(--sb-uplift);
 
-  /* ---------- Forest Brew — major / anchoring elements ---------- */
-  --color-forest: #1d2e1b;
-  --color-forest-700: #2c4429;
-  --color-forest-600: #3a5836;
+  /* ---------- Gold (Ceremony Only) ---------- */
+  --color-gold: var(--sb-gold);
+  --color-gold-light: var(--sb-gold-light);
+  --color-gold-surface: var(--sb-gold-surface);
+  --color-ai-yellow: var(--sb-ai-yellow);
 
-  /* ---------- Tea Mist — surfaces, accents, borders ---------- */
-  --color-tea-50: #f8faf1;
-  --color-tea-100: #eff3e1;
-  --color-tea-200: #e2e9cc;
-  --color-tea-300: #c8d2a6; /* brand Tea Mist */
-  --color-tea-400: #aebb88;
-
-  /* ---------- Secondary (kept for other screens) ---------- */
-  --color-secondary: #5f9c49;
-  --color-secondary-light: #c8d2a6;
-
-  /* ---------- Neutrals (slightly green-tinted to sit with the brand) ---------- */
+  /* ---------- Surfaces ---------- */
   --color-white: #ffffff;
   --color-black: #000000;
-
-  /* ---------- Backgrounds ---------- */
-  --color-bg: #ffffff;
-  --color-bg-light: #f8faf3;
-  --color-bg-gray: #f0f3e6;
+  --color-bg: var(--sb-bg);
+  --color-bg-light: var(--sb-bg-light);
+  --color-bg-cool: var(--sb-bg-cool);
+  --color-bg-gray: var(--sb-bg-gray);
+  --color-card: var(--sb-card);
+  --color-input: var(--sb-input);
+  --color-sidebar: var(--sb-sidebar);
+  --color-sidebar-hover: var(--sb-sidebar-hover);
 
   /* ---------- Text ---------- */
-  --color-text-primary: #1a2418;
-  --color-text-secondary: #556051;
-  --color-text-light: #8a9485;
+  --color-text-primary: var(--sb-text-primary);
+  --color-text-secondary: var(--sb-text-secondary);
+  --color-text-light: var(--sb-text-light);
+  --color-rewards-text: var(--sb-rewards-text);
   --color-text-white: #ffffff;
 
   /* ---------- Borders ---------- */
-  --color-border-default: #e3e8d6;
-  --color-border-focused: #468432;
-  --color-border-error: #ff3f33;
+  --color-border-default: var(--sb-border-default);
+  --color-border-input: var(--sb-border-input);
+  --color-border-focused: var(--sb-border-focused);
+  --color-border-error: var(--sb-border-error);
 
-  /* ---------- Status ---------- */
-  --color-success: #ffde42;
-  --color-error: #ff3f33;
-  --color-error-dark: #d42a1f; /* for small error text (better contrast) */
-  --color-warning: #ff9500;
-  --color-info: #007aff;
+  /* ---------- Semantic ---------- */
+  --color-success: var(--sb-primary);
+  --color-error: var(--sb-error);
+  --color-error-bg: var(--sb-error-bg);
+  --color-warning: var(--sb-warning);
+  --color-warning-bg: var(--sb-warning-bg);
+  --color-info: var(--sb-info);
+  --color-disabled-bg: var(--sb-disabled-bg);
+  --color-disabled-text: var(--sb-disabled-text);
+  --color-overlay: var(--sb-overlay);
 
-  /* ---------- UI ---------- */
-  --color-card: #ffffff;
-  --color-input: #ffffff;
-  --color-disabled-bg: #e2e9cc;
-  --color-disabled-text: #8a9485;
+  /* ---------- Typography (SoDoSans substitute: Inter; Lander Tall substitute: Lora) ---------- */
+  --font-sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-serif: "Lora", "Iowan Old Style", Georgia, serif;
+  --font-brand: cursive;
+  --font-mono:
+    "Berkeley Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo,
+    Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* ---------- Skeleton ---------- */
-  --color-skeleton: #e2e9cc;
-  --color-skeleton-highlight: #c8d2a6;
+  /* ---------- Elevation ---------- */
+  --shadow-card: var(--sb-shadow-card);
+  --shadow-nav: var(--sb-shadow-nav);
+  --shadow-frap: var(--sb-shadow-frap);
+  --shadow-modal: var(--sb-shadow-modal);
 
-  /* ---------- Overlays ---------- */
-  --color-overlay: rgba(29, 46, 27, 0.45);
-  --color-overlay-light: rgba(70, 132, 50, 0.06);
-
-  /* ---------- Typography ---------- */
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-
-  /* ---------- Radius ---------- */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
-
-  /* ---------- Brand shadows (forest-tinted) ---------- */
-  --shadow-brand-sm: 0 1px 3px rgba(29, 46, 27, 0.08);
-  --shadow-brand-md: 0 4px 12px rgba(29, 46, 27, 0.1);
-  --shadow-brand-lg: 0 12px 32px rgba(29, 46, 27, 0.18);
-
-  /* ---------- Sidebar ---------- */
-  --color-sidebar: #f8faf1;
-  --color-sidebar-hover: #eff3e1;
-  --color-sidebar-border: #e3e8d6;
-
-  /* ---------- Animations ---------- */
-  --animate-fade-in: fade-in 0.2s ease-out both;
-  --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-scale-in: scale-in 0.18s ease-out both;
-  --animate-dropdown: dropdown 0.16s ease-out both;
-  --animate-msg-in: fade-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  @keyframes fade-up {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes scale-in {
-    from {
-      opacity: 0;
-      transform: scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-  @keyframes dropdown {
-    from {
-      opacity: 0;
-      transform: translateY(-4px) scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
+  /* ---------- Animations (unified ease-out curve) ---------- */
+  --animate-fade-in: fade-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-up: fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-scale-in: scale-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-dropdown: dropdown 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-msg-in: fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ============================================================
@@ -147,43 +220,144 @@ body,
 }
 
 body {
-  background-color: var(--color-bg);
-  color: var(--color-text-primary);
+  background-color: var(--sb-bg);
+  color: var(--sb-text-primary);
   font-family: var(--font-sans);
+  letter-spacing: 0;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  transition:
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Focus ring in brand color */
 *:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--sb-primary);
   outline-offset: 2px;
 }
 
-/* Custom scrollbar (subtle, brand-tinted) */
+.chat-input-field:focus,
+.chat-input-field:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle custom scrollbar */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-tea-300);
+  background: var(--sb-scroll-thumb);
   border-radius: 999px;
-  border: 2px solid var(--color-bg);
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-tea-400);
+  background: var(--sb-scroll-thumb-hover);
+  background-clip: content-box;
 }
 
-/* Hide scrollbar utility (horizontal chip rows) */
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ============================================================
+   Keyframes
+   ============================================================ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes missing-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: brightness(0.95);
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.08);
+    box-shadow: 0 0 18px 0 rgba(234, 179, 8, 0.28);
+  }
+}
+
+.animate-missing-pulse {
+  animation: missing-pulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 @keyframes loading-bar {
@@ -202,7 +376,6 @@ body {
   animation: loading-bar 1.4s ease-in-out infinite;
 }
 
-/* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -213,82 +386,17 @@ body {
   }
 }
 
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@keyframes msg-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes dropdown {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes shimmer {
-  /* ← add this */
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes blink {
-  0%,
-  50% {
-    opacity: 1;
-  }
-  51%,
-  100% {
-    opacity: 0;
-  }
-}
-
 /* ============================================================
-   Markdown content inside assistant bubbles
+   Markdown content inside assistant bubbles & explanations
    ============================================================ */
 .markdown-content {
-  font-size: 0.875rem; /* text-sm */
+  font-size: 0.9375rem;
   line-height: 1.6;
+  letter-spacing: -0.01em;
 }
 
 .markdown-content > * + * {
-  margin-top: 0.75rem; /* space between blocks */
+  margin-top: 0.75rem;
 }
 
 .markdown-content p {
@@ -297,7 +405,7 @@ body {
 
 .markdown-content strong {
   font-weight: 600;
-  color: var(--color-primary-dark);
+  color: var(--sb-brand);
 }
 
 .markdown-content em {
@@ -323,31 +431,31 @@ body {
 }
 
 .markdown-content li::marker {
-  color: var(--color-primary);
+  color: var(--sb-primary);
 }
 
 .markdown-content a {
-  color: var(--color-primary);
+  color: var(--sb-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .markdown-content a:hover {
-  color: var(--color-primary-dark);
+  color: var(--sb-primary-dark);
 }
 
 .markdown-content code {
   font-family: var(--font-mono);
   font-size: 0.8125rem;
-  background: var(--color-bg-gray);
+  background: var(--sb-bg-light);
   padding: 0.15rem 0.35rem;
   border-radius: 4px;
 }
 
 .markdown-content pre {
-  background: var(--color-bg-gray);
-  border: 1px solid var(--color-border-default);
-  border-radius: 8px;
+  background: var(--sb-bg-light);
+  border: 1px solid var(--sb-border-default);
+  border-radius: 12px;
   padding: 0.75rem 1rem;
   overflow-x: auto;
   font-size: 0.8125rem;
@@ -362,7 +470,7 @@ body {
 .markdown-content h2,
 .markdown-content h3 {
   font-weight: 600;
-  color: var(--color-primary-dark);
+  color: var(--sb-brand);
   margin: 0;
 }
 
@@ -377,15 +485,15 @@ body {
 }
 
 .markdown-content blockquote {
-  border-left: 3px solid var(--color-primary);
+  border-left: 3px solid var(--sb-primary);
   padding-left: 0.75rem;
-  color: var(--color-text-secondary);
+  color: var(--sb-text-secondary);
   font-style: italic;
 }
 
 .markdown-content hr {
   border: none;
-  border-top: 1px solid var(--color-border-default);
+  border-top: 1px solid var(--sb-border-default);
   margin: 0.75rem 0;
 }
 
@@ -397,12 +505,12 @@ body {
 
 .markdown-content th,
 .markdown-content td {
-  border: 1px solid var(--color-border-default);
-  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--sb-border-default);
+  padding: 0.45rem 0.65rem;
   text-align: left;
 }
 
 .markdown-content th {
-  background: var(--color-bg-gray);
+  background: var(--sb-bg-light);
   font-weight: 600;
 }

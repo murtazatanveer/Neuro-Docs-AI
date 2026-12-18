@@ -1,5 +1,5 @@
-import { Sparkles } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import MarkdownContent from "../../Common/Components/MarkdownContent";
+import { AppLogo } from "../../Common/Components/BrandMark";
 
 export default function MessageBubble({
   role = "assistant",
@@ -11,31 +11,34 @@ export default function MessageBubble({
 
   return (
     <div
-      className={`flex gap-2.5 sm:gap-3 animate-msg-in ${
+      className={`flex gap-3 animate-msg-in ${
         isUser ? "justify-end" : "justify-start"
       }`}
     >
       {!isUser && (
-        <div className="w-8 h-8 rounded-lg bg-primary-fade flex items-center justify-center shrink-0">
-          <Sparkles className="w-4 h-4 text-primary" />
+        <div
+          className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-1"
+          aria-hidden="true"
+        >
+          <AppLogo size={28} />
         </div>
       )}
 
       <div
-        className={`max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words ${
+        className={`max-w-[85%] sm:max-w-[76%] px-4 py-3 rounded-xl text-sm font-normal leading-normal break-words ${
           isUser
-            ? "bg-primary text-white rounded-br-md whitespace-pre-wrap"
-            : "bg-bg-light border border-border-default text-text-primary rounded-bl-md markdown-content"
+            ? "bg-primary text-white whitespace-pre-wrap"
+            : "bg-card border border-border-default shadow-card text-text-primary markdown-content"
         }`}
       >
         {isEmpty && typing && (
-          <span className="inline-block min-w-[10px]">&nbsp;</span>
+          <span className="inline-block min-w-2.5">&nbsp;</span>
         )}
 
         {isUser && text}
 
         {!isUser && text && (
-          <ReactMarkdown
+          <MarkdownContent
             components={{
               p: ({ node, children, ...props }) => {
                 const isLastP = node?.position?.end?.offset === text.length;
@@ -54,7 +57,7 @@ export default function MessageBubble({
             }}
           >
             {text}
-          </ReactMarkdown>
+          </MarkdownContent>
         )}
       </div>
     </div>
@@ -64,13 +67,16 @@ export default function MessageBubble({
 export function TypingIndicator() {
   return (
     <div
-      className="flex gap-2.5 sm:gap-3 animate-msg-in"
+      className="flex gap-3 animate-msg-in"
       aria-label="Assistant is typing"
     >
-      <div className="w-8 h-8 rounded-lg bg-primary-fade flex items-center justify-center shrink-0">
-        <Sparkles className="w-4 h-4 text-primary" />
+      <div
+        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+        aria-hidden="true"
+      >
+        <AppLogo size={28} />
       </div>
-      <div className="px-4 py-3.5 rounded-2xl rounded-bl-md bg-bg-light border border-border-default flex items-center gap-1.5">
+      <div className="px-4 py-3 rounded-xl bg-card border border-border-default shadow-card flex items-center gap-2">
         {[0, 150, 300].map((d) => (
           <span
             key={d}

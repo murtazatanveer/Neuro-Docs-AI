@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from typing import Optional
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from Controllers.SmartQa.setDocController import handleSetDoc
 from Controllers.SmartQa.promptController import handlePrompt
@@ -36,19 +37,28 @@ async def promptRoute(
 
 @router.get("/get-chats")
 async def getChatsRoute(
+    limit: int = Query(5, ge=1, le=50, description="Number of chats per page (default 5)"),
+    cursor: Optional[str] = Query(None, description="Last chat ID from the previous page"),
     user: dict = Depends(verifyToken),
 ):
     userId = user["uid"]
-    return await handleGetChats(userId=userId)
+    return await handleGetChats(userId=userId, limit=limit, cursor=cursor)
 
 
 @router.get("/get-chat-history/{docId}")
 async def getChatHistoryRoute(
     docId: str,
+    limit: int = Query(5, ge=1, le=50, description="Number of history turns per page (default 5)"),
+    cursor: Optional[str] = Query(None, description="Last turn ID from the previous page"),
     user: dict = Depends(verifyToken),
 ):
     userId = user["uid"]
-    return await handleGetChatHistory(docId=docId, userId=userId)
+    return await handleGetChatHistory(
+        docId=docId,
+        userId=userId,
+        limit=limit,
+        cursor=cursor,
+    )
 
 
 @router.delete("/del-doc/{docId}")

@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from typing import Optional
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 
 from Controllers.MockInterview.generateController import handleGenerateInterview
 from Controllers.MockInterview.evaluateController import handleEvaluateAnswer
+from Controllers.MockInterview.getInterviewsController import handleGetInterviews
+from Controllers.MockInterview.getInterviewController import handleGetInterview
 from Dependencies.verifyAuthToken import verifyToken
 from Models.mockInterviewModels import Difficulty, EvaluateAnswerRequest
 
@@ -31,3 +34,22 @@ async def evaluateAnswerRoute(
 ):
     userId = user["uid"]
     return await handleEvaluateAnswer(request=request, userId=userId)
+
+
+@router.get("/get-interviews")
+async def getInterviewsRoute(
+    limit: int = Query(5, ge=1, le=50, description="Number of interviews per page (default 5)"),
+    cursor: Optional[str] = Query(None, description="Last interview docId from the previous page"),
+    user: dict = Depends(verifyToken),
+):
+    userId = user["uid"]
+    return await handleGetInterviews(userId=userId, limit=limit, cursor=cursor)
+
+
+@router.get("/get-interview/{interviewId}")
+async def getInterviewRoute(
+    interviewId: str,
+    user: dict = Depends(verifyToken),
+):
+    userId = user["uid"]
+    return await handleGetInterview(interviewId=interviewId, userId=userId)

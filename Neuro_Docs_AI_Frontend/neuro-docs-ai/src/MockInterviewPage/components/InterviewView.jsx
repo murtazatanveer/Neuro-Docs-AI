@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { FileText, X } from "lucide-react";
 
+import SourceIcon from "../../Common/Components/SourceIcon";
 import AnswerBox from "./AnswerBox";
 import FeedbackCard from "./FeedbackCard";
 import QuestionCard from "./QuestionCard";
@@ -37,18 +37,20 @@ export default function InterviewView({
   return (
     <div
       ref={topRef}
-      className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-5 sm:py-8"
+      className="mx-auto w-full max-w-3xl px-4 sm:px-6 pt-16 pb-8 sm:py-12"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-8 h-8 rounded-lg bg-primary-fade flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4 text-primary" />
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <SourceIcon
+            type="document"
+            size={28}
+            className="w-7 h-7 rounded-lg"
+          />
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-text-primary truncate max-w-[220px] sm:max-w-sm">
+            <p className="text-xs font-bold leading-normal text-text-primary truncate max-w-56 sm:max-w-sm">
               {docName}
             </p>
-            <p className="text-[11px] text-text-light">
+            <p className="text-xs font-normal leading-normal text-text-light tabular-nums">
               {prettyDifficulty(difficulty)} difficulty · {questions.length}{" "}
               questions
             </p>
@@ -58,9 +60,8 @@ export default function InterviewView({
         <button
           type="button"
           onClick={onExit}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-text-secondary hover:text-error hover:bg-error/10 transition-colors"
+          className="px-4 py-1.5 rounded-full border border-border-default bg-card text-xs font-medium leading-none text-text-secondary hover:text-error hover:border-error/40 hover:bg-error-bg active:scale-[0.97] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer"
         >
-          <X className="w-3.5 h-3.5" />
           End session
         </button>
       </div>
@@ -76,6 +77,7 @@ export default function InterviewView({
 
       {evaluation ? (
         <FeedbackCard
+          key={currentIndex}
           evaluation={evaluation}
           isLast={isLast}
           onNext={onNext}

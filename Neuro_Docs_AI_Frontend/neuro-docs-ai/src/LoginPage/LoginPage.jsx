@@ -1,41 +1,108 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Mail, AlertCircle } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Mail } from "lucide-react";
 
-import AuthLayout from "../Common/auth/AuthLayout";
-import AuthLogoHeader from "../Common/auth/AuthLogoHeader";
-import AuthHeader from "../Common/auth/AuthHeader";
-import AuthInput from "../Common/auth/AuthInput";
-import AuthPasswordInput from "../Common/auth/AuthPasswordInput";
-import AuthSubmitButton from "../Common/auth/AuthSubmitButton";
-import AuthDivider from "../Common/auth/AuthDivider";
-import GoogleButton from "../Common/auth/GoogleButton";
-import AuthFooterLink from "../Common/auth/AuthFooterLink";
+import AuthLayout from "../Common/Components/auth/AuthLayout";
+import AuthLogoHeader from "../Common/Components/auth/AuthLogoHeader";
+import AuthHeader from "../Common/Components/auth/AuthHeader";
+import AuthInput from "../Common/Components/auth/AuthInput";
+import AuthPasswordInput from "../Common/Components/auth/AuthPasswordInput";
+import AuthSubmitButton from "../Common/Components/auth/AuthSubmitButton";
+import AuthDivider from "../Common/Components/auth/AuthDivider";
+import GoogleButton from "../Common/Components/auth/GoogleButton";
+import AuthFooterLink from "../Common/Components/auth/AuthFooterLink";
 
-import { signInWithGoogle, getAuthErrorMessage } from "../Config/authActions";
-import illustration from "../assets/Login.png";
+import {
+  signInWithEmail,
+  resendVerificationEmail,
+  signInWithGoogle,
+  getAuthErrorMessage,
+} from "../Configuration/authActions";
+import { getSafeInternalRedirect } from "../Common/Utils/navigation";
+import { useThemeStore } from "../Configuration/themeStore";
+import illustrationLight from "../assets/Login.png";
+import illustrationDark from "../assets/Login-dark.png";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = getSafeInternalRedirect(location.state?.from, "/chats");
+  const theme = useThemeStore((s) => s.theme);
+  const illustration =
+    theme === "dark" ? illustrationDark : illustrationLight;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const busy = submitting || resending || googleLoading;
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: Firebase signInWithEmailAndPassword (email/pass untouched)
-    navigate("/dashboard");
+    setError("");
+    setNotice("");
+    setNeedsVerification(false);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError("Please enter your email address.");
+      return;
+    }
+    if (!password) {
+      setError("Please enter your password.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await signInWithEmail(trimmedEmail, password);
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      if (err?.code === "auth/email-not-verified") {
+        setNeedsVerification(true);
+      }
+      setError(getAuthErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (busy || !email.trim() || !password) return;
+    setError("");
+    setNotice("");
+    setResending(true);
+
+    try {
+      const result = await resendVerificationEmail(email.trim(), password);
+      if (result.alreadyVerified) {
+        navigate(redirectTo, { replace: true });
+        return;
+      }
+      setNeedsVerification(false);
+      setNotice(
+        `Verification email resent to ${result.email}. Check your inbox and spam folder, then sign in.`,
+      );
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleGoogle = async () => {
     setError("");
+    setNotice("");
+    setNeedsVerification(false);
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
-      navigate("/dashboard", { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(getAuthErrorMessage(err));
     } finally {
@@ -53,51 +120,84 @@ export default function LoginPage() {
         subtitle="Enter your credentials to continue"
       />
 
-      {error && (
-        <div className="flex items-start gap-2 px-3 py-2 mb-3 rounded-lg bg-error/10 border border-error/30 text-error text-[12px] leading-relaxed">
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>{error}</span>
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-4 rounded-xl border border-[#22c55e]/50 bg-[#14532d] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
+        >
+          {notice}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-2.5">
-        <AuthInput
-          icon={Mail}
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Work Email"
-        />
+      {error && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="mb-4 rounded-xl border border-[#ef4444]/60 bg-[#991b1b] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
+        >
+          <p>{error}</p>
+          {needsVerification && (
+            <button
+              type="button"
+              onClick={handleResendVerification}
+              disabled={busy}
+              className="mt-2 inline-block underline underline-offset-2 text-xs font-bold text-white hover:opacity-90 disabled:opacity-60 cursor-pointer"
+            >
+              {resending ? "Sending…" : "Resend verification email"}
+            </button>
+          )}
+        </div>
+      )}
 
-        <AuthPasswordInput
-          required
-          minLength={6}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-        />
-
-        <div className="flex items-center justify-between pt-0.5">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              className="w-3.5 h-3.5 rounded border-border-default accent-[#0B6E4F]"
-            />
-            <span className="text-[12px] text-text-secondary">Remember me</span>
-          </label>
-
-          <Link
-            to="/forgot-password"
-            className="text-[12px] font-medium text-primary hover:text-primary-dark hover:underline"
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <div>
+          <label
+            htmlFor="login-email"
+            className="block text-xs font-bold leading-normal text-text-secondary mb-1.5"
           >
-            Forgot password?
-          </Link>
+            Email
+          </label>
+          <AuthInput
+            id="login-email"
+            name="email"
+            icon={Mail}
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            required
+            disabled={busy}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com…"
+          />
         </div>
 
-        <AuthSubmitButton>Sign In</AuthSubmitButton>
+        <div>
+          <label
+            htmlFor="login-password"
+            className="block text-xs font-bold leading-normal text-text-secondary mb-1.5"
+          >
+            Password
+          </label>
+          <AuthPasswordInput
+            id="login-password"
+            name="password"
+            autoComplete="current-password"
+            required
+            minLength={6}
+            disabled={busy}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter your password…"
+          />
+        </div>
+
+        <div className="pt-1">
+          <AuthSubmitButton loading={submitting} disabled={busy}>
+            {submitting ? "Signing in…" : "Sign in"}
+          </AuthSubmitButton>
+        </div>
       </form>
 
       <AuthDivider text="or continue with" />
@@ -106,6 +206,7 @@ export default function LoginPage() {
         label="Sign in with Google"
         onClick={handleGoogle}
         loading={googleLoading}
+        disabled={busy}
       />
 
       <AuthFooterLink

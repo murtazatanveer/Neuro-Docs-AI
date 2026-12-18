@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
 
 const STEPS = [
   {
@@ -11,8 +10,8 @@ const STEPS = [
     detail: "Comparing each section pair with cosine similarity",
   },
   {
-    title: "Ranking & explaining",
-    detail: "Ranking closest matches and asking Gemini to explain",
+    title: "Ranking & summarizing",
+    detail: "Ranking closest matches and writing the plain-language summary",
   },
 ];
 
@@ -41,61 +40,50 @@ export default function ComparisonProgress({ active }) {
     <div
       role="status"
       aria-live="polite"
-      className="mt-4 rounded-xl border border-primary/20 bg-white p-3.5 animate-fade-in"
+      className="mt-4 rounded-xl border border-primary/25 bg-bg p-4 animate-fade-in"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold text-text-primary">
+        <span className="text-xs font-bold text-text-primary">
           {STEPS[activeStep].title}…
         </span>
-        <span className="text-[11px] font-semibold text-primary tabular-nums">
+        <span className="text-xs font-medium text-brand tabular-nums">
           {Math.round(progress)}%
         </span>
       </div>
 
       <div className="mt-2 h-2 rounded-full bg-bg-gray overflow-hidden">
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-          style={{ width: `${progress}%` }}
+          className="h-full w-full rounded-full bg-primary origin-left transition-transform duration-300 ease-out"
+          style={{ transform: `scaleX(${progress / 100})` }}
         />
       </div>
 
-      <p className="mt-2 text-[11px] text-text-secondary">
+      <p className="mt-2 text-xs font-normal text-text-secondary">
         {STEPS[activeStep].detail}
       </p>
 
-      <ol className="mt-3 space-y-1.5">
+      <ol className="mt-3 space-y-2">
         {STEPS.map((step, index) => {
           const done = index < activeStep;
           const current = index === activeStep;
           return (
             <li
               key={step.title}
-              className={`flex items-center gap-2 text-[11px] ${
-                done
-                  ? "text-primary"
-                  : current
-                    ? "text-text-primary font-medium"
-                    : "text-text-light"
+              className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs transition-colors duration-200 ${
+                current
+                  ? "bg-[#fef08a] border-[#eab308]/60 text-[#1c1917] font-medium"
+                  : done
+                    ? "bg-primary-fade/60 border-primary/20 text-brand"
+                    : "bg-card border-border-default text-text-light"
               }`}
             >
-              <span
-                className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                  done
-                    ? "bg-primary text-white"
-                    : current
-                      ? "bg-primary-fade text-primary"
-                      : "bg-bg-gray text-text-light"
-                }`}
-              >
-                {done ? (
-                  <Check className="w-2.5 h-2.5" />
-                ) : current ? (
-                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                ) : (
-                  <span className="w-1 h-1 rounded-full bg-current" />
-                )}
-              </span>
-              {step.title}
+              <span>{step.title}</span>
+              {current && (
+                <span
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 rounded-full border-2 border-[#1c1917] border-t-transparent animate-spin shrink-0"
+                />
+              )}
             </li>
           );
         })}

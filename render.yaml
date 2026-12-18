@@ -1,0 +1,73 @@
+services:
+  - type: web
+    name: neuro-docs-ai-backend
+    runtime: python
+    region: singapore
+    plan: free
+    rootDir: Neuro_Docs_AI_Backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.0
+      - key: APP_ENV
+        sync: false
+      - key: LOG_LEVEL
+        sync: false
+      - key: GEMINI_MAIN_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY_1
+        sync: false
+      - key: GEMINI_API_KEY_2
+        sync: false
+      - key: GEMINI_API_KEY_3
+        sync: false
+      - key: GEMINI_API_KEY_4
+        sync: false
+      - key: GEMINI_API_KEY_5
+        sync: false
+      - key: EMBEDDING_MODEL
+        sync: false
+      - key: LLM_MODEL
+        sync: false
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: INDEX_NAME
+        sync: false
+      - key: CLOUD
+        sync: false
+      - key: REGION
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: FIRESTORE_DATABASE
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        sync: false
+      - key: MAX_FILE_SIZE_BYTES
+        sync: false
+      - key: MAX_CHUNKS_PER_SOURCE
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SIMILARITY_MIN_FILES
+        sync: false
+      - key: SIMILARITY_MAX_FILES
+        sync: false
+      - key: SIMILARITY_MAX_TOTAL_UPLOAD_BYTES
+        sync: false
+      - key: SIMILARITY_MAX_TOTAL_CHUNKS
+        sync: false
+      - key: SIMILARITY_MIN_SECTION_SCORE
+        sync: false
+      - key: SIMILARITY_FLOOR
+        sync: false
+      - key: SIMILARITY_CEILING
+        sync: false

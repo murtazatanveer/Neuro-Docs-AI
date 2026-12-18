@@ -96,11 +96,11 @@ Protected RAG question-answering endpoint for Module 1 (Smart Q&A) that answers 
 Protected endpoint that retrieves the authenticated user's list of chats (uploaded documents, websites, and YouTube videos), ordered from most recently updated to oldest.
 
 ### Endpoint Execution Flow
-1. Authenticates the caller via `verifyToken` and extracts `uid`.
+1. Authenticates the caller via `verifyToken` and extracts `uid`, plus optional query params `limit` (default `5`, range `1–50`) and `cursor` (last chat ID from previous page).
 2. Delegates to `handleGetChats`, which calls `fetchUserChats`.
-3. Streams matching documents from the Firestore `Chats` collection filtered by `uid == userId`, ordered by `updatedAt` descending.
-4. Formats each chat record with `id`, `fileName`, `path`, `namespace`, and ISO-formatted `updatedAt`.
-5. Returns `200 OK` with `data.chats` and `data.count`.
+3. Queries matching documents from the Firestore `Chats` collection filtered by `uid == userId`, ordered by `updatedAt` descending, using cursor pagination (`start_after` + `limit + 1`) via `queryDocsPaginated`.
+4. Formats each chat record with `id`, `fileName`, `path`, `namespace`, `sourceType`, and ISO-formatted `updatedAt`.
+5. Returns `200 OK` with `data.chats`, `data.count`, `data.nextCursor`, and `data.hasMore`.
 
 ---
 
@@ -110,12 +110,12 @@ Protected endpoint that retrieves the authenticated user's list of chats (upload
 Protected endpoint that retrieves all saved question-and-answer turns for a specific chat owned by the authenticated user, ordered from newest to oldest.
 
 ### Endpoint Execution Flow
-1. Authenticates the caller via `verifyToken` and extracts `uid`.
+1. Authenticates the caller via `verifyToken` and extracts `uid`, plus optional query params `limit` (default `5`, range `1–50`) and `cursor` (last turn ID from previous page).
 2. Delegates to `handleGetChatHistory`, which calls `fetchChatHistory`.
 3. Verifies that `Chats/{docId}` exists and belongs to `userId` via `getOwnedChat` (returning `404` otherwise).
-4. Streams matching documents from the Firestore `ChatHistory` collection filtered by `docId == docId`, ordered by `createdAt` descending.
+4. Queries matching documents from the Firestore `ChatHistory` collection filtered by `docId == docId`, ordered by `createdAt` descending, using cursor pagination (`start_after` + `limit + 1`) via `queryDocsPaginated`.
 5. Formats each turn with `id`, `prompt`, `response`, and ISO-formatted `createdAt`.
-6. Returns `200 OK` with `data.history` and `data.count`.
+6. Returns `200 OK` with `data.history`, `data.count`, `data.nextCursor`, and `data.hasMore`.
 
 ---
 
@@ -154,7 +154,7 @@ Protected endpoint that downloads the original uploaded document or extracted `.
 ## 10. `POST /similarity/compare`
 
 ### Endpoint Description
-Protected endpoint for Module 2 (Documents Similarity Calculation) that accepts 2 to 5 uploaded documents (`.pdf`, `.docx`, `.txt`, or `.md`), computes semantic section-level similarity across all document pairs, generates a plain-language explanation distinguishing true idea overlap from structural similarity, saves the user-specific report to Firestore (`Similarity` collection), and returns the report. Uploaded files and embeddings are kept ephemeral and are not persisted to Supabase Storage or Pinecone.
+Protected endpoint for Module 2 (Documents Similarity Calculation) that accepts 2 to 5 uploaded documents (`.pdf`, `.docx`, `.txt`, or `.md`), computes semantic section-level similarity across all document pairs, generates a plain-language explanation distinguishing true idea overlap from structural similarity, and returns the report directly. Uploaded files, embeddings, and similarity results are kept ephemeral and are not persisted to Supabase Storage, Pinecone, or Firestore.
 
 ### Endpoint Execution Flow
 1. Authenticates the caller via `verifyToken` and extracts `uid`.
@@ -164,8 +164,7 @@ Protected endpoint for Module 2 (Documents Similarity Calculation) that accepts 
 5. Pools all chunks across the uploaded documents and generates 3072-dimensional embeddings in a single parallel pass using `embedBatch` (batches of 10 rotated across the 5 Gemini API keys), then unit-normalizes every vector.
 6. Offloads pairwise bidirectional cosine similarity (`_compareAllPairs` using vectorized NumPy matrix multiplication with baseline rescaling) to a worker thread to compute `overallScore` (`0–100%`) and the top ranked `matchedSections`.
 7. Generates a plain-language 3–6 sentence `explanation` via the main Gemini client (`createSimilarityExplanationPrompt`), falling back to a deterministic summary if generation fails.
-8. Saves the user-specific report to the Firestore `Similarity` collection with `uid`, `docNames` (extensions stripped), `overallScore`, `matchedSections`, `explanation`, and `createdAt` (`SERVER_TIMESTAMP`).
-9. Returns `200 OK` with `data` containing `docNames`, `overallScore`, `matchedSections`, and `explanation`.
+8. Returns `200 OK` with `data` containing `docNames`, `overallScore`, `matchedSections`, and `explanation`.
 
 ---
 
@@ -182,7 +181,7 @@ Protected endpoint for Module 3 (Conducting Interview) that accepts a single upl
 5. Embeds the chunks in parallel batches of 10 across the 5 rotated Gemini keys (`embedBatch`) and upserts them into a dedicated Pinecone namespace (`interview_{userId}_{serialNo}`), rolling back Supabase on failure.
 6. Builds the length-bounded context (`buildContext`) and interview prompt (`createMockInterviewPrompt`) and calls the main Gemini model in JSON mode (`response_mime_type: application/json`), rolling back Supabase and Pinecone on failure.
 7. Parses and validates the JSON response (`parseJsonObject` and `_normaliseQuestions`), ensuring the exact requested question count and balanced difficulty distribution when `difficulty` is `"mixed"`.
-8. Creates a new session document in the Firestore `MockInterviews` collection with `uid`, `fileName` (extension stripped), `path` (Supabase storage path), `namespace`, `difficulty`, `totalQuestions`, `questions`, `evaluations` (empty list), `overallScore` (`0.0`), `status` (`"in_progress"`), `createdAt`, and `updatedAt` (rolling back Supabase and Pinecone on write failure).
+8. Creates a new session document in the Firestore `MockInterviews` collection with `uid`, `fileName` (extension stripped), `path` (Supabase storage path), `namespace`, `difficulty`, `totalQuestions`, `questions`, `evaluations` (empty list), `overallScore` (`0.0`), `status` (`"in_progress"`), and `updatedAt` (rolling back Supabase and Pinecone on write failure).
 9. Returns `200 OK` with `data` containing `interviewId` and `questions`.
 
 ---
@@ -201,3 +200,31 @@ Protected endpoint for Module 3 (Conducting Interview) that grades a candidate's
 6. Parses and normalizes the JSON response (`parseJsonObject` and `_normaliseEvaluation`), clamping `score` to `0.0–10.0` in half-point increments and normalizing `correctness` (`correct`, `partial`, `incorrect`), `feedback`, `matchedPoints`, `missingPoints`, and `referenceAnswer`.
 7. Appends the graded turn to `MockInterviews/{interviewId}.evaluations`, recalculates the average `overallScore` across all evaluated turns, updates `status` to `"completed"` once evaluated turns reach `totalQuestions` (otherwise `"in_progress"`), and updates `updatedAt` in Firestore.
 8. Returns `200 OK` with `data` containing `score`, `maxScore`, `correctness`, `feedback`, `matchedPoints`, `missingPoints`, `referenceAnswer`, `overallScore`, and `status`.
+
+---
+
+## 13. `GET /mock-interview/get-interviews`
+
+### Endpoint Description
+Protected endpoint for Module 3 (Conducting Interview) that retrieves the authenticated user's list of mock interviews from the Firestore `MockInterviews` collection, ordered from most recently updated to oldest.
+
+### Endpoint Execution Flow
+1. Authenticates the caller via `verifyToken` and extracts `uid`, plus optional query params `limit` (default `5`, range `1–50`) and `cursor` (last interview `docId` from previous page).
+2. Delegates to `handleGetInterviews`, which calls `fetchUserInterviews`.
+3. Queries matching documents from the Firestore `MockInterviews` collection filtered by `uid == userId`, ordered by `updatedAt` descending, using cursor pagination (`start_after` + `limit + 1`) via `queryDocsPaginated`.
+4. Formats each interview record with `docId`, `fileName`, `overallScore`, `status`, `difficulty`, and `totalQuestions`.
+5. Returns `200 OK` with `data.interviews`, `data.count`, `data.nextCursor`, and `data.hasMore`.
+
+---
+
+## 14. `GET /mock-interview/get-interview/{interviewId}`
+
+### Endpoint Description
+Protected endpoint for Module 3 (Conducting Interview) that retrieves the complete session state of a single mock interview owned by the authenticated user so the client can display full completed interview details or resume an in-progress session from its exact state.
+
+### Endpoint Execution Flow
+1. Authenticates the caller via `verifyToken` and extracts `uid`.
+2. Delegates to `handleGetInterview`, which calls `fetchInterviewById`.
+3. Verifies ownership of `MockInterviews/{interviewId}` via `getOwnedInterview` (returning `404` if missing or owned by another user).
+4. Formats the document with `docId`, `fileName`, `difficulty`, `totalQuestions`, `questions`, `evaluations`, `overallScore`, `status`, and ISO-formatted `updatedAt`.
+5. Returns `200 OK` with `data.interview`.

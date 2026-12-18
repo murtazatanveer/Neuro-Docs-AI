@@ -26,3 +26,6 @@ dist-ssr
 # Firebase Configuration Files
 
 FirebaseConfig.js
+
+.env
+.env.example

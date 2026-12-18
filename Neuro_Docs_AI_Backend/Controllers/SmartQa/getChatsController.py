@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from Services.SmartQa.getChatsService import fetchUserChats
 from Utils.responceHelper import successResponse, errorResponse
@@ -6,10 +7,23 @@ from Utils.responceHelper import successResponse, errorResponse
 logger = logging.getLogger(__name__)
 
 
-async def handleGetChats(userId: str):
-
+async def handleGetChats(
+    userId: str,
+    limit: int = 5,
+    cursor: Optional[str] = None,
+):
     try:
-        chats = await fetchUserChats(userId)
+        chats, nextCursor, hasMore = await fetchUserChats(
+            userId=userId,
+            limit=limit,
+            cursor=cursor,
+        )
+    except ValueError as e:
+        return errorResponse(
+            statusCode=400,
+            message=str(e),
+            displayUi=False,
+        )
     except Exception:
         logger.exception("Failed to fetch chats")
         return errorResponse(
@@ -25,5 +39,7 @@ async def handleGetChats(userId: str):
         data={
             "chats": chats,
             "count": len(chats),
+            "nextCursor": nextCursor,
+            "hasMore": hasMore,
         },
     )

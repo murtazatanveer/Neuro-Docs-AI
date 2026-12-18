@@ -1,28 +1,25 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Check,
-  FileText,
-  GitCompare,
-  Loader2,
-  Sparkles,
-  X,
-} from "lucide-react";
 
 import ComparisonProgress from "./components/ComparisonProgress";
 import SimilarityResults from "./components/SimilarityResults";
-import UploadDropzone from "../Common/UploadDropzone";
+import TextType from "../Common/Components/TextType/TextType";
+import BrandMark from "../Common/Components/BrandMark";
+import SourceIcon from "../Common/Components/SourceIcon";
+import AccountMenu from "../Common/Components/AccountMenu";
+import FloatingNavButton from "../Common/Components/FloatingNavButton";
+import UploadDropzone from "../Common/Components/UploadDropzone";
 import {
   fileIdentity,
   formatFileSize,
   validateDocumentFile,
-} from "../Common/documentUpload";
-import { compareDocuments } from "../Config/api";
+} from "../Common/Utils/documentUpload";
+import { compareDocuments, getUiMessage } from "../Configuration/api";
 
 const MAX_DOCUMENTS = 5;
 const MAX_TOTAL_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB combined
+
+const INTRO_TEXT =
+  "Add 2 to 5 documents below. Each file is compared section by section to highlight meaningful overlap rather than surface-level similarities.";
 
 function statusLabel(item) {
   if (item.status === "done") return "Compared";
@@ -30,15 +27,7 @@ function statusLabel(item) {
   return "Ready to compare";
 }
 
-function statusIcon(item) {
-  if (item.status === "done") return <Check className="w-4 h-4" />;
-  if (item.status === "error") return <AlertCircle className="w-4 h-4" />;
-  return <FileText className="w-4 h-4" />;
-}
-
 export default function SimilarityPage() {
-  const navigate = useNavigate();
-
   const [items, setItems] = useState([]);
   const [stage, setStage] = useState("idle"); // idle | comparing
   const [error, setError] = useState("");
@@ -134,7 +123,9 @@ export default function SimilarityPage() {
     }
 
     if (totalSize > MAX_TOTAL_SIZE_BYTES) {
-      setError("The selected files are too large together. Keep total size under 25 MB.");
+      setError(
+        "The selected files are too large together. Keep total size under 25 MB.",
+      );
       return;
     }
 
@@ -146,7 +137,12 @@ export default function SimilarityPage() {
       const response = await compareDocuments(items.map((item) => item.file));
 
       if (!response?.success) {
-        throw new Error(response?.message || "Comparison failed.");
+        throw new Error(
+          getUiMessage(
+            response,
+            "Couldn't compare the selected documents. Please try again.",
+          ),
+        );
       }
 
       const data = response.data ?? {};
@@ -182,67 +178,54 @@ export default function SimilarityPage() {
   };
 
   /* =========================================================
-     Render
+     Render (no top bar — floating top-right account icon)
      ========================================================= */
   return (
-    <div className="min-h-dvh w-full bg-bg flex flex-col">
-      <header className="sticky top-0 z-30 shrink-0 h-14 sm:h-16 px-3 sm:px-5 flex items-center justify-between gap-3 border-b border-border-default bg-bg/90 backdrop-blur">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-brand-sm shrink-0">
-            <GitCompare className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-semibold text-forest truncate">
-              Document Similarity
-            </h1>
-            <p className="text-[11px] text-text-light truncate">
-              Upload documents and compare their sections
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => navigate("/chats")}
-          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-border-default bg-bg text-[11px] sm:text-xs font-medium text-text-secondary hover:text-primary hover:border-primary/40 hover:bg-primary-fade transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Back to chats</span>
-          <span className="sm:hidden">Chats</span>
-        </button>
-      </header>
+    <div className="min-h-dvh w-full bg-bg flex flex-col font-mono">
+      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-40 flex items-center gap-3">
+        <FloatingNavButton activeTab="compare" />
+        <AccountMenu />
+      </div>
 
       <main className="flex-1 min-h-0">
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-7 sm:py-10">
-          <div className="animate-fade-up">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-fade border border-primary/20 text-primary text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              Section-level comparison
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-8 py-8 sm:py-10">
+          {/* ================= Logo first + Extra Large App Name + Typewriter Intro Card ================= */}
+          <div className="flex flex-col items-center text-center animate-fade-up">
+            <BrandMark
+              stacked
+              logoFirst
+              logoSize={96}
+              textClassName="text-4xl sm:text-5xl"
+              className="justify-center"
+            />
+
+            <div className="mt-6 w-full max-w-2xl rounded-xl border border-border-default bg-card shadow-card px-6 py-5 text-left">
+              <TextType
+                text={INTRO_TEXT}
+                as="p"
+                loop={false}
+                typingSpeed={24}
+                showCursor
+                cursorStyle="bar"
+                className="text-sm font-normal leading-normal text-text-secondary min-h-[3rem]"
+              />
             </div>
-            <h2 className="mt-3 text-2xl sm:text-3xl font-semibold text-forest">
-              Upload and compare documents
-            </h2>
-            <p className="mt-1.5 text-sm text-text-secondary max-w-2xl leading-relaxed">
-              Add two or more files here. Each document is processed and indexed,
-              then every section is compared against the others to find shared
-              ideas.
-            </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-4 sm:gap-5 items-start">
+          <div className="mt-8 grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-6 items-start">
             {/* ================= Upload area ================= */}
-            <section className="rounded-2xl border border-border-default bg-card shadow-brand-sm p-4 sm:p-6">
+            <section className="rounded-xl border border-border-default bg-card shadow-card p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-base font-semibold text-text-primary">
+                  <h2 className="text-base font-bold leading-normal text-text-primary">
                     Upload documents
                   </h2>
-                  <p className="mt-1 text-sm text-text-secondary leading-relaxed">
-                    Drag files in, or click the zone to browse. You can add up to{" "}
-                    {MAX_DOCUMENTS} documents.
+                  <p className="mt-1 text-sm font-normal text-text-secondary leading-normal">
+                    Drag and drop files or click to browse (max 5 files, 25 MB
+                    total)
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full border border-primary/20 bg-primary-fade px-2.5 py-1 text-[11px] font-semibold text-primary">
+                <span className="shrink-0 rounded-lg bg-primary-fade px-2.5 py-1 text-xs font-medium leading-none text-brand tabular-nums">
                   {items.length} file{items.length === 1 ? "" : "s"}
                 </span>
               </div>
@@ -252,14 +235,21 @@ export default function SimilarityPage() {
                   onFiles={handleAddFiles}
                   disabled={busy}
                   multiple
-                  title="Drop documents here"
-                  hint="or click to browse · PDF, DOCX, TXT, MD · up to 12 MB each"
+                  title="Drop your documents here"
+                  hint="Supports PDF, DOCX, TXT, or MD — up to 12 MB per file"
+                  icon={
+                    <SourceIcon
+                      type="document"
+                      size={40}
+                      className="w-10 h-10 rounded-lg mx-auto mb-3"
+                    />
+                  }
                 />
               </div>
 
-              <div className="mt-4">
+              <div className="mt-6">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-text-light">
+                  <p className="text-xs font-bold leading-normal text-text-light">
                     Files added
                   </p>
                   {items.length > 0 && (
@@ -267,7 +257,7 @@ export default function SimilarityPage() {
                       type="button"
                       onClick={handleClearAll}
                       disabled={busy}
-                      className="text-[11px] font-semibold text-text-light hover:text-error transition-colors disabled:opacity-50"
+                      className="text-xs font-medium leading-none text-text-secondary hover:text-error transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                     >
                       Clear all
                     </button>
@@ -275,11 +265,15 @@ export default function SimilarityPage() {
                 </div>
 
                 {items.length === 0 ? (
-                  <div className="mt-2 rounded-xl border border-dashed border-border-default bg-bg-light px-3 py-6 text-center">
-                    <FileText className="w-5 h-5 text-text-light mx-auto" />
-                    <p className="mt-2 text-[11px] text-text-secondary leading-relaxed">
-                      No files added yet. Add at least two documents to start a
-                      comparison.
+                  <div className="mt-2 rounded-xl border border-dashed border-border-default bg-bg px-4 py-8 text-center">
+                    <SourceIcon
+                      type="document"
+                      size={32}
+                      className="w-8 h-8 rounded-lg mx-auto"
+                    />
+                    <p className="mt-3 text-xs font-normal text-text-secondary leading-normal">
+                      No files added yet. Upload at least 2 documents to start
+                      comparing.
                     </p>
                   </div>
                 ) : (
@@ -287,44 +281,38 @@ export default function SimilarityPage() {
                     {items.map((item) => (
                       <li
                         key={item.key}
-                        className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${
+                        className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${
                           item.status === "error"
-                            ? "border-error/30 bg-error/5"
+                            ? "border-error/30 bg-error-bg"
                             : item.status === "done"
-                              ? "border-primary/25 bg-primary-fade/60"
+                              ? "border-primary/25 bg-primary-fade"
                               : "border-border-default bg-bg"
                         }`}
                       >
-                        <span
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            item.status === "error"
-                              ? "bg-error/10 text-error"
-                              : item.status === "done"
-                                ? "bg-primary text-white"
-                                : "bg-primary-fade text-primary"
-                          }`}
-                        >
-                          {statusIcon(item)}
-                        </span>
+                        <SourceIcon
+                          type="document"
+                          size={28}
+                          className="w-7 h-7 rounded-lg"
+                        />
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-text-primary">
+                          <p className="truncate text-sm font-medium leading-normal text-text-primary">
                             {item.name}
                           </p>
                           <p
-                            className={`truncate text-[11px] ${
+                            className={`truncate text-xs font-normal leading-normal ${
                               item.status === "error"
                                 ? "text-error"
                                 : item.status === "done"
-                                  ? "text-primary"
-                                  : "text-text-light"
+                                  ? "text-brand"
+                                  : "text-text-secondary"
                             }`}
                           >
                             {statusLabel(item)}
                           </p>
                         </div>
 
-                        <span className="shrink-0 text-[11px] text-text-light">
+                        <span className="shrink-0 text-xs font-normal text-text-light tabular-nums">
                           {formatFileSize(item.size)}
                         </span>
 
@@ -333,9 +321,9 @@ export default function SimilarityPage() {
                           onClick={() => handleRemoveItem(item.key)}
                           disabled={busy}
                           aria-label={`Remove ${item.name}`}
-                          className="w-6 h-6 rounded-md flex items-center justify-center text-text-light hover:text-error hover:bg-error/10 transition-colors disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-lg text-xs font-medium leading-none text-text-light hover:text-error hover:bg-error-bg active:scale-[0.97] transition-[background-color,color,transform] duration-150 disabled:opacity-50 cursor-pointer"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          Remove
                         </button>
                       </li>
                     ))}
@@ -345,35 +333,31 @@ export default function SimilarityPage() {
             </section>
 
             {/* ================= Compare panel ================= */}
-            <aside className="rounded-2xl border border-border-default bg-bg-light p-4 sm:p-5">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-primary-fade flex items-center justify-center">
-                  <GitCompare className="w-4 h-4 text-primary" />
-                </div>
-                <h2 className="text-sm font-semibold text-text-primary">
-                  Ready to compare
-                </h2>
-              </div>
+            <aside className="rounded-xl border border-border-default bg-card shadow-card p-5 sm:p-6">
+              <h2 className="text-base font-bold leading-normal text-text-primary">
+                Ready to compare
+              </h2>
 
-              <p className="mt-3 text-xs leading-relaxed text-text-secondary">
-                Your files are uploaded and indexed automatically. As soon as
-                that finishes, the comparison starts without leaving this page.
+              <p className="mt-2 text-xs font-normal leading-normal text-text-secondary">
+                Your documents are compared together, section by section.
+                Results stay available only during this session and aren&apos;t
+                saved afterward.
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-border-default bg-white px-3 py-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-text-light">
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-border-default bg-bg px-4 py-3">
+                  <p className="text-xs font-normal text-text-light">
                     Documents
                   </p>
-                  <p className="mt-0.5 text-lg font-semibold text-text-primary">
-                    {items.length}
+                  <p className="mt-1 text-lg font-bold text-text-primary tabular-nums">
+                    {items.length} / {MAX_DOCUMENTS}
                   </p>
                 </div>
-                <div className="rounded-xl border border-border-default bg-white px-3 py-2.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-text-light">
+                <div className="rounded-xl border border-border-default bg-bg px-4 py-3">
+                  <p className="text-xs font-normal text-text-light">
                     Total size
                   </p>
-                  <p className="mt-0.5 text-lg font-semibold text-text-primary">
+                  <p className="mt-1 text-lg font-bold text-text-primary tabular-nums">
                     {formatFileSize(totalSize)}
                   </p>
                 </div>
@@ -382,10 +366,10 @@ export default function SimilarityPage() {
               {error && (
                 <div
                   role="alert"
-                  className="mt-4 flex items-start gap-2 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs text-error"
+                  aria-live="polite"
+                  className="mt-4 rounded-xl border border-[#ef4444]/60 bg-[#991b1b] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
                 >
-                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>{error}</span>
+                  {error}
                 </div>
               )}
 
@@ -393,23 +377,13 @@ export default function SimilarityPage() {
                 type="button"
                 onClick={handleCompare}
                 disabled={items.length < 2 || busy}
-                className={`mt-4 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold transition-all duration-150 ${
+                className={`mt-5 w-full inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-medium leading-none transition-[background-color,transform] duration-150 ${
                   items.length < 2 || busy
                     ? "bg-disabled-bg text-disabled-text cursor-not-allowed"
-                    : "bg-primary hover:bg-primary-dark text-white shadow-brand-sm hover:shadow-brand-md active:scale-[0.99]"
+                    : "bg-primary hover:bg-primary-dark text-white active:scale-[0.97] cursor-pointer"
                 }`}
               >
-                {busy ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Comparing documents…
-                  </>
-                ) : (
-                  <>
-                    <GitCompare className="w-4 h-4" />
-                    Compare Documents
-                  </>
-                )}
+                {busy ? "Comparing documents…" : "Compare documents"}
               </button>
 
               <ComparisonProgress
@@ -418,17 +392,17 @@ export default function SimilarityPage() {
               />
 
               {items.length < 2 && !busy && (
-                <p className="mt-2 text-center text-[11px] text-text-light">
-                  Add at least two documents to enable comparison.
+                <p className="mt-3 text-center text-xs font-normal text-text-light">
+                  Add at least two documents to enable comparison
                 </p>
               )}
 
-              <div className="mt-4 rounded-xl border border-tea-200 bg-tea-50 px-3 py-2.5">
-                <p className="text-[11px] leading-relaxed text-text-secondary">
-                  <span className="font-semibold text-forest">How it works:</span>{" "}
-                  uploads are chunked and embedded, then compared with cosine
-                  similarity. Gemini reads the strongest matches and explains
-                  what the overlap means.
+              {/* Light green How it works card */}
+              <div className="mt-5 rounded-xl bg-primary-fade border border-primary/25 px-4 py-3">
+                <p className="text-xs font-normal leading-normal text-brand">
+                  <span className="font-bold">How it works:</span> Sections are
+                  compared by semantic meaning, then summarized in plain
+                  language to separate shared ideas from shared formatting.
                 </p>
               </div>
             </aside>

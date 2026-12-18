@@ -2,12 +2,39 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 /* =========================================================
    Text-to-Speech (Web Speech API)
+   Tracks the currently spoken word character index via onboundary
+   (with a gentle fallback cadence if a voice doesn't fire boundary events).
    ========================================================= */
 export function useTextToSpeech() {
   const supported =
     typeof window !== "undefined" && "speechSynthesis" in window;
   const [speaking, setSpeaking] = useState(false);
+  const [spokenCharIndex, setSpokenCharIndex] = useState(-1);
   const utterRef = useRef(null);
+  const fallbackTimerRef = useRef(null);
+  const fallbackStartRef = useRef(null);
+
+  const clearFallback = useCallback(() => {
+    if (fallbackStartRef.current) {
+      clearTimeout(fallbackStartRef.current);
+      fallbackStartRef.current = null;
+    }
+    if (fallbackTimerRef.current) {
+      clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const detachUtterance = useCallback(() => {
+    const prev = utterRef.current;
+    if (prev) {
+      prev.onstart = null;
+      prev.onend = null;
+      prev.onerror = null;
+      prev.onboundary = null;
+      utterRef.current = null;
+    }
+  }, []);
 
   /* Prime the voice list — some browsers load it asynchronously */
   useEffect(() => {
@@ -19,21 +46,28 @@ export function useTextToSpeech() {
 
     return () => {
       synth.onvoiceschanged = null;
+      clearFallback();
+      detachUtterance();
       synth.cancel();
     };
-  }, [supported]);
+  }, [supported, clearFallback, detachUtterance]);
 
   const stop = useCallback(() => {
     if (!supported) return;
+    clearFallback();
+    detachUtterance();
     window.speechSynthesis.cancel();
     setSpeaking(false);
-  }, [supported]);
+    setSpokenCharIndex(-1);
+  }, [supported, clearFallback, detachUtterance]);
 
   const speak = useCallback(
     (text) => {
       if (!supported || !text) return;
 
       const synth = window.speechSynthesis;
+      clearFallback();
+      detachUtterance();
       synth.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
@@ -50,17 +84,59 @@ export function useTextToSpeech() {
         ) || voices.find((v) => v.lang?.toLowerCase().startsWith("en"));
       if (preferred) utterance.voice = preferred;
 
-      utterance.onstart = () => setSpeaking(true);
-      utterance.onend = () => setSpeaking(false);
-      utterance.onerror = () => setSpeaking(false);
+      /* Precompute word start offsets for fallback cadence if voice lacks boundary events */
+      const wordStarts = [];
+      for (const match of text.matchAll(/\S+/g)) {
+        if (typeof match.index === "number") wordStarts.push(match.index);
+      }
+      let boundarySeen = false;
+
+      utterance.onstart = () => {
+        setSpeaking(true);
+        setSpokenCharIndex(wordStarts[0] ?? 0);
+
+        fallbackStartRef.current = setTimeout(() => {
+          if (boundarySeen || wordStarts.length <= 1) return;
+          let step = 1;
+          fallbackTimerRef.current = setInterval(() => {
+            if (boundarySeen || step >= wordStarts.length) {
+              clearFallback();
+              return;
+            }
+            setSpokenCharIndex(wordStarts[step]);
+            step += 1;
+          }, 340);
+        }, 480);
+      };
+
+      utterance.onboundary = (event) => {
+        if (
+          typeof event.charIndex === "number" &&
+          (!event.name || event.name === "word")
+        ) {
+          boundarySeen = true;
+          clearFallback();
+          setSpokenCharIndex(event.charIndex);
+        }
+      };
+
+      const finish = () => {
+        clearFallback();
+        detachUtterance();
+        setSpeaking(false);
+        setSpokenCharIndex(-1);
+      };
+
+      utterance.onend = finish;
+      utterance.onerror = finish;
 
       utterRef.current = utterance;
       synth.speak(utterance);
     },
-    [supported],
+    [supported, clearFallback, detachUtterance],
   );
 
-  return { supported, speaking, speak, stop };
+  return { supported, speaking, spokenCharIndex, speak, stop };
 }
 
 /* =========================================================

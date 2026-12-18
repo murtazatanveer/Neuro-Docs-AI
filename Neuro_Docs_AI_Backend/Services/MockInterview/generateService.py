@@ -178,7 +178,6 @@ async def generateInterviewQuestions(
             "evaluations": [],
             "overallScore": 0.0,
             "status": "in_progress",
-            "createdAt": firestore.SERVER_TIMESTAMP,
             "updatedAt": firestore.SERVER_TIMESTAMP,
         })
     except Exception as e:

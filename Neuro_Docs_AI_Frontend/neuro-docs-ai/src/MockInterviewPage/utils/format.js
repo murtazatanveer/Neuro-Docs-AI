@@ -1,8 +1,8 @@
 export const DIFFICULTY_STYLES = {
-  easy: "bg-tea-100 text-forest-700 border-tea-300",
-  medium: "bg-primary-fade text-primary border-primary/25",
-  hard: "bg-warning/10 text-warning border-warning/30",
-  mixed: "bg-bg-gray text-forest-600 border-border-default",
+  easy: "bg-primary-fade text-brand border-primary/25",
+  medium: "bg-gold-surface text-rewards-text border-gold/40",
+  hard: "bg-error-bg text-error border-error/30",
+  mixed: "bg-bg-light text-text-primary border-border-default",
 };
 
 export function prettyDifficulty(value) {
@@ -20,24 +20,21 @@ export function correctnessMeta(value) {
   if (value === "correct") {
     return {
       label: "Correct",
-      badge: "bg-primary-fade text-primary border-primary/30",
-      dot: "bg-primary",
-      ring: "var(--color-primary)",
+      badge: "bg-[#14532d] text-white border-[#22c55e]/50",
+      ring: "#22c55e",
     };
   }
   if (value === "partial") {
     return {
       label: "Partially correct",
-      badge: "bg-warning/10 text-warning border-warning/30",
-      dot: "bg-warning",
-      ring: "var(--color-warning)",
+      badge: "bg-warning-bg text-warning border-warning/40",
+      ring: "var(--sb-gold)",
     };
   }
   return {
     label: "Incorrect",
-    badge: "bg-error/10 text-error border-error/30",
-    dot: "bg-error",
-    ring: "var(--color-error)",
+    badge: "bg-[#991b1b] text-white border-[#ef4444]/60",
+    ring: "#ef4444",
   };
 }
 
@@ -45,7 +42,8 @@ export function performanceMeta(percentage) {
   if (percentage >= 90) {
     return {
       label: "Outstanding",
-      message: "You demonstrated a strong, detailed understanding of the document.",
+      message:
+        "You demonstrated a strong, detailed command of the source material.",
     };
   }
   if (percentage >= 75) {
@@ -57,13 +55,13 @@ export function performanceMeta(percentage) {
   if (percentage >= 60) {
     return {
       label: "Good foundation",
-      message: "You covered the core ideas, but a few details need work.",
+      message: "You covered the core ideas, with a few details to sharpen.",
     };
   }
   if (percentage >= 40) {
     return {
       label: "Needs practice",
-      message: "Review the document and focus on the missed points below.",
+      message: "Review your document and focus on the missed points below.",
     };
   }
   return {

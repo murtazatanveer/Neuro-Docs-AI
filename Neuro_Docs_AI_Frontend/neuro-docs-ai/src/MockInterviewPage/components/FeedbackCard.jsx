@@ -1,55 +1,79 @@
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  X,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
+import useCountUp from "../../Common/Hooks/useCountUp";
 import { correctnessMeta, formatScore } from "../utils/format";
+
+const RING_RADIUS = 28;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const SCORE_ANIMATION_MS = 1200;
 
 export default function FeedbackCard({ evaluation, isLast, onNext }) {
   const meta = correctnessMeta(evaluation.correctness);
-  const percentage = Math.max(
-    0,
-    Math.min(100, (Number(evaluation.score) / 10) * 100),
-  );
+  const animatedScore = useCountUp(evaluation.score, {
+    max: 10,
+    durationMs: SCORE_ANIMATION_MS,
+  });
+  const percentage = Math.max(0, Math.min(100, (animatedScore / 10) * 100));
+  const strokeOffset = RING_CIRCUMFERENCE * (1 - percentage / 100);
 
   return (
-    <section className="mt-4 rounded-2xl border border-border-default bg-card shadow-brand-sm p-4 sm:p-6 animate-fade-up">
+    <section className="mt-4 rounded-xl border border-border-default bg-card shadow-card p-5 sm:p-6 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-primary" />
-          <h2 className="text-sm font-semibold text-text-primary">
-            Answer evaluated
-          </h2>
-        </div>
+        <h2 className="text-sm font-bold leading-normal text-text-primary">
+          Answer evaluated
+        </h2>
+
+        {/* Rounded verdict card — dark green for Correct, dark red for Incorrect, no left dot */}
         <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${meta.badge}`}
+          className={`inline-flex items-center px-3 py-1.5 rounded-lg border text-xs font-bold leading-none ${meta.badge}`}
         >
-          <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
           {meta.label}
         </span>
       </div>
 
       <div className="mt-4 flex items-start gap-4">
+        {/* Animated question score out of 10 */}
         <div
-          className="w-16 h-16 rounded-full p-1.5 shrink-0"
-          style={{
-            background: `conic-gradient(${meta.ring} ${percentage}%, var(--color-bg-gray) 0)`,
-          }}
+          className="relative w-16 h-16 shrink-0 flex items-center justify-center"
+          role="img"
           aria-label={`Score ${formatScore(evaluation.score)} out of 10`}
         >
-          <div className="w-full h-full rounded-full bg-card flex flex-col items-center justify-center">
-            <span className="text-xl font-bold leading-none text-forest">
-              {formatScore(evaluation.score)}
+          <svg
+            className="w-full h-full -rotate-90"
+            viewBox="0 0 68 68"
+            aria-hidden="true"
+          >
+            <circle
+              cx="34"
+              cy="34"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="var(--sb-bg-gray)"
+              strokeWidth="5"
+            />
+            <circle
+              cx="34"
+              cy="34"
+              r={RING_RADIUS}
+              fill="none"
+              stroke={meta.ring}
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={strokeOffset}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-lg font-bold leading-none tabular-nums text-brand">
+              {formatScore(animatedScore)}
             </span>
-            <span className="mt-0.5 text-[9px] text-text-light">out of 10</span>
+            <span className="mt-0.5 text-[9px] font-normal text-text-light">
+              out of 10
+            </span>
           </div>
         </div>
 
-        <p className="flex-1 text-sm leading-relaxed text-text-secondary">
+        <p className="flex-1 text-sm font-normal leading-normal text-text-secondary">
           {evaluation.feedback}
         </p>
       </div>
@@ -58,18 +82,17 @@ export default function FeedbackCard({ evaluation, isLast, onNext }) {
         evaluation.missingPoints?.length > 0) && (
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
           {evaluation.matchedPoints?.length > 0 && (
-            <div className="rounded-xl border border-primary/20 bg-primary-fade/60 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+            <div className="rounded-lg border border-primary/25 bg-primary-fade/70 p-4">
+              <p className="text-xs font-bold leading-normal text-brand">
                 What you covered
               </p>
               <ul className="mt-2 space-y-1.5">
                 {evaluation.matchedPoints.map((point, index) => (
                   <li
                     key={`${point}-${index}`}
-                    className="flex items-start gap-1.5 text-xs leading-relaxed text-text-secondary"
+                    className="text-xs font-normal leading-normal text-text-secondary"
                   >
-                    <Check className="w-3.5 h-3.5 mt-0.5 text-primary shrink-0" />
-                    <span>{point}</span>
+                    - {point}
                   </li>
                 ))}
               </ul>
@@ -77,18 +100,17 @@ export default function FeedbackCard({ evaluation, isLast, onNext }) {
           )}
 
           {evaluation.missingPoints?.length > 0 && (
-            <div className="rounded-xl border border-warning/30 bg-warning/5 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-warning">
+            <div className="rounded-lg border border-warning/50 bg-warning-bg p-4 animate-missing-pulse">
+              <p className="text-xs font-bold leading-normal text-warning">
                 What was missing
               </p>
               <ul className="mt-2 space-y-1.5">
                 {evaluation.missingPoints.map((point, index) => (
                   <li
                     key={`${point}-${index}`}
-                    className="flex items-start gap-1.5 text-xs leading-relaxed text-text-secondary"
+                    className="text-xs font-normal leading-normal text-text-secondary"
                   >
-                    <X className="w-3.5 h-3.5 mt-0.5 text-warning shrink-0" />
-                    <span>{point}</span>
+                    - {point}
                   </li>
                 ))}
               </ul>
@@ -98,26 +120,30 @@ export default function FeedbackCard({ evaluation, isLast, onNext }) {
       )}
 
       {evaluation.referenceAnswer && (
-        <details className="group mt-4 rounded-xl border border-border-default bg-bg-light">
-          <summary className="cursor-pointer list-none flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-text-primary">
-            <BookOpen className="w-3.5 h-3.5 text-primary" />
-            Model answer from the document
-            <ChevronDown className="w-3.5 h-3.5 ml-auto text-text-light transition-transform group-open:rotate-180" />
+        <details className="group mt-4 rounded-lg border border-border-default bg-bg">
+          <summary className="cursor-pointer list-none flex items-center gap-2 px-4 py-3 text-xs font-bold text-text-primary">
+            <span>Model answer from the document</span>
+            <ChevronDown
+              className="w-4 h-4 ml-auto text-text-light transition-transform duration-150 group-open:rotate-180"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           </summary>
-          <p className="px-3 pb-3 text-xs leading-relaxed text-text-secondary">
+          <p className="px-4 pb-4 text-xs font-normal leading-normal text-text-secondary">
             {evaluation.referenceAnswer}
           </p>
         </details>
       )}
 
-      <button
-        type="button"
-        onClick={onNext}
-        className="mt-5 w-full sm:w-auto sm:ml-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-sm font-semibold shadow-brand-sm hover:shadow-brand-md active:scale-[0.99] transition-all duration-150"
-      >
-        {isLast ? "View final report" : "Next question"}
-        <ArrowRight className="w-4 h-4" />
-      </button>
+      <div className="mt-5 flex justify-end">
+        <button
+          type="button"
+          onClick={onNext}
+          className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-2.5 rounded-full bg-primary hover:bg-primary-dark text-white text-sm font-medium leading-none active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
+        >
+          {isLast ? "View final report" : "Next question"}
+        </button>
+      </div>
     </section>
   );
 }

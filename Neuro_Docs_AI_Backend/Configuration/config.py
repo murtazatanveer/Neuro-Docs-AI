@@ -1,6 +1,8 @@
 from pathlib import Path
 from functools import lru_cache
+import json
 import os
+import tempfile
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -43,7 +45,8 @@ class Settings(BaseSettings):
 
     # Firebase
     firebase_project_id: str
-    firebase_credentials_path: str
+    firebase_credentials_path: str | None = None
+    firebase_credentials_json: str | None = None
 
     # Firestore
     firestore_database: str = "(default)"
@@ -82,8 +85,32 @@ settings = get_settings()
 # ═══════════════════════════════════════════════════════════════
 # GOOGLE CREDENTIALS
 # ═══════════════════════════════════════════════════════════════
-def _resolve_creds_path(path_str: str) -> Path:
-    p = Path(path_str)
+_RESOLVED_CREDS_FILE: Path | None = None
+
+
+def _resolve_creds_path(path_str: str | None = None) -> Path:
+    global _RESOLVED_CREDS_FILE
+
+    if settings.firebase_credentials_json:
+        if _RESOLVED_CREDS_FILE and _RESOLVED_CREDS_FILE.exists():
+            return _RESOLVED_CREDS_FILE
+        # Validate JSON and write to a temp file for Google SDKs
+        parsed = json.loads(settings.firebase_credentials_json)
+        tmp_path = Path(tempfile.gettempdir()) / "neuro-docs-firebase-sa.json"
+        tmp_path.write_text(json.dumps(parsed), encoding="utf-8")
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        _RESOLVED_CREDS_FILE = tmp_path
+        return tmp_path
+
+    raw = path_str or settings.firebase_credentials_path
+    if not raw:
+        raise ValueError(
+            "Set either FIREBASE_CREDENTIALS_JSON or FIREBASE_CREDENTIALS_PATH"
+        )
+    p = Path(raw)
     if not p.is_absolute():
         p = CONFIG_DIR / p
     return p.resolve()
@@ -94,7 +121,7 @@ def _apply_env() -> None:
     if not path.exists():
         raise FileNotFoundError(
             f"Service account file not found: {path}\n"
-            f"Check FIREBASE_CREDENTIALS_PATH in {ENV_FILE}"
+            f"Check FIREBASE_CREDENTIALS_PATH or FIREBASE_CREDENTIALS_JSON in {ENV_FILE}"
         )
     os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(path)
 

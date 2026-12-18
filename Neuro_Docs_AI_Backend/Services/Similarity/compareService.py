@@ -5,8 +5,6 @@ import logging
 import math
 from pathlib import Path
 
-from google.cloud import firestore
-
 try:
     import numpy as np
 except ImportError:
@@ -17,7 +15,6 @@ from Configuration.gemini_client import get_gemini_main_client
 from Prompts.createSimilarityExplanationPrompt import createSimilarityExplanationPrompt
 from Utils.chunking import process_document
 from Utils.embedding import embedBatch
-from Utils.firestoreHelpers import addDoc
 
 logger = logging.getLogger(__name__)
 
@@ -372,20 +369,7 @@ async def compareUploadedDocuments(files: list[dict], userId: str) -> dict:
         matches=rankedMatches,
     )
 
-    # ── 6. Save user-specific report to Firestore 'Similarity' collection ──
     docNames = [doc["fileName"] for doc in documents]
-    try:
-        await addDoc("Similarity", {
-            "uid": userId,
-            "docNames": docNames,
-            "overallScore": overallScore,
-            "matchedSections": rankedMatches,
-            "explanation": explanation,
-            "createdAt": firestore.SERVER_TIMESTAMP,
-        })
-    except Exception as e:
-        raise RuntimeError(f"Failed to save similarity report: {e}") from e
-
     return {
         "docNames": docNames,
         "overallScore": overallScore,

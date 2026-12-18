@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Mic } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 
+import AccountMenu from "../Common/Components/AccountMenu";
+import FloatingNavButton from "../Common/Components/FloatingNavButton";
 import SetupPanel from "./components/SetupPanel";
 import InterviewView from "./components/InterviewView";
 import ReportScreen from "./components/ReportScreen";
@@ -10,8 +11,9 @@ import { useSpeechRecognition, useTextToSpeech } from "./hooks/useSpeech";
 import {
   generateInterviewQuestions,
   evaluateInterviewAnswer,
-} from "../Config/api";
-import { validateDocumentFile } from "../Common/documentUpload";
+  getUiMessage,
+} from "../Configuration/api";
+import { validateDocumentFile } from "../Common/Utils/documentUpload";
 
 const PHASE = {
   setup: "setup",
@@ -19,26 +21,108 @@ const PHASE = {
   report: "report",
 };
 
+const ACTIVE_INTERVIEW_KEY = "neurodocs-active-interview";
+
+function normaliseQuestionsList(rawQuestions, fallbackDifficulty) {
+  return (rawQuestions ?? [])
+    .map((item) => {
+      const isObject = item && typeof item === "object";
+      return {
+        question: String(
+          isObject ? item.question ?? "" : item ?? "",
+        ).trim(),
+        difficulty: isObject
+          ? item.difficulty ||
+            (fallbackDifficulty === "mixed" ? "medium" : fallbackDifficulty)
+          : fallbackDifficulty,
+        topic: isObject ? item.topic || "" : "",
+      };
+    })
+    .filter((item) => item.question.length > 0);
+}
+
+function buildResumedState(resumeInterview) {
+  if (!resumeInterview) return null;
+  const diff = resumeInterview.difficulty || "medium";
+  const questions = normaliseQuestionsList(resumeInterview.questions, diff);
+  if (questions.length === 0) return null;
+
+  const savedEvals = Array.isArray(resumeInterview.evaluations)
+    ? resumeInterview.evaluations
+    : [];
+
+  const evaluations = savedEvals.map((ev, index) => ({
+    question: questions[index] || {
+      question: ev.question || "",
+      difficulty: diff,
+      topic: "",
+    },
+    userAnswer: ev.userAnswer || "",
+    result: {
+      score: ev.score,
+      maxScore: ev.maxScore ?? 10,
+      correctness: ev.correctness,
+      feedback: ev.feedback,
+      matchedPoints: ev.matchedPoints || [],
+      missingPoints: ev.missingPoints || [],
+      referenceAnswer: ev.referenceAnswer || "",
+    },
+  }));
+
+  const isFinished =
+    resumeInterview.status === "completed" ||
+    evaluations.length >= questions.length;
+
+  return {
+    interviewId: resumeInterview.docId || "",
+    source: {
+      file: null,
+      fileName: resumeInterview.fileName || "Your document",
+      size: 0,
+      sourceType: "document",
+    },
+    difficulty: diff,
+    numQuestions: questions.length,
+    questions,
+    evaluations,
+    currentIndex: isFinished ? questions.length - 1 : evaluations.length,
+    phase: isFinished ? PHASE.report : PHASE.interview,
+  };
+}
+
 export default function MockInterviewPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const resumed = buildResumedState(location.state?.resumeInterview);
 
   /* ---------- Dedicated source file for this interview ---------- */
-  const [source, setSource] = useState(null);
+  const [source, setSource] = useState(() => resumed?.source || null);
   const [sourceError, setSourceError] = useState("");
-  const [interviewId, setInterviewId] = useState("");
+  const [interviewId, setInterviewId] = useState(
+    () => resumed?.interviewId || "",
+  );
 
   /* ---------- Configuration ---------- */
-  const [difficulty, setDifficulty] = useState("medium");
-  const [numQuestions, setNumQuestions] = useState(5);
+  const [difficulty, setDifficulty] = useState(
+    () => resumed?.difficulty || "medium",
+  );
+  const [numQuestions, setNumQuestions] = useState(
+    () => resumed?.numQuestions || 5,
+  );
 
   /* ---------- Session ---------- */
-  const [phase, setPhase] = useState(PHASE.setup);
+  const [phase, setPhase] = useState(() => resumed?.phase || PHASE.setup);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState("");
 
-  const [questions, setQuestions] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [evaluations, setEvaluations] = useState([]);
+  const [questions, setQuestions] = useState(() => resumed?.questions || []);
+  const [currentIndex, setCurrentIndex] = useState(
+    () => resumed?.currentIndex || 0,
+  );
+  const [evaluations, setEvaluations] = useState(
+    () => resumed?.evaluations || [],
+  );
 
   const [answer, setAnswer] = useState("");
   const [evaluating, setEvaluating] = useState(false);
@@ -48,7 +132,13 @@ export default function MockInterviewPage() {
 
   /* ---------- Speech ---------- */
   const tts = useTextToSpeech();
-  const { speak, stop: stopSpeaking, supported: ttsSupported, speaking } = tts;
+  const {
+    speak,
+    stop: stopSpeaking,
+    supported: ttsSupported,
+    speaking,
+    spokenCharIndex,
+  } = tts;
   const stt = useSpeechRecognition({
     onResult: setAnswer,
     onError: (message) => setVoiceError(message),
@@ -60,6 +150,52 @@ export default function MockInterviewPage() {
   const completedEvaluations = evaluations.filter(
     (item) => item && item.result,
   );
+
+  /* Redirect to /interview if user reloaded the page mid-interview */
+  useEffect(() => {
+    try {
+      if (location.state?.resumeInterview) {
+        /* Clear router state so a browser reload won't re-hydrate stale resume state */
+        window.history.replaceState({}, "");
+        return;
+      }
+      if (sessionStorage.getItem(ACTIVE_INTERVIEW_KEY) === "1") {
+        sessionStorage.removeItem(ACTIVE_INTERVIEW_KEY);
+        navigate("/interview", { replace: true });
+      }
+    } catch {
+      /* sessionStorage unavailable */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Track active interview session in sessionStorage so browser reload redirects to /interview */
+  useEffect(() => {
+    try {
+      if (phase === PHASE.interview) {
+        sessionStorage.setItem(ACTIVE_INTERVIEW_KEY, "1");
+      } else {
+        sessionStorage.removeItem(ACTIVE_INTERVIEW_KEY);
+      }
+    } catch {
+      /* ignore */
+    }
+    return () => {
+      try {
+        sessionStorage.removeItem(ACTIVE_INTERVIEW_KEY);
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [phase]);
+
+  /* Auto-read first resumed question on mount if resuming in-progress session */
+  useEffect(() => {
+    if (resumed?.phase === PHASE.interview && autoRead && currentQuestion) {
+      speak(currentQuestion.question);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* Stop audio / mic when leaving the page */
   useEffect(
@@ -118,23 +254,18 @@ export default function MockInterviewPage() {
       });
 
       if (!response?.success || !response.data?.interviewId) {
-        throw new Error(response?.message || "Failed to generate questions.");
+        throw new Error(
+          getUiMessage(
+            response,
+            "Failed to generate questions. Please try again.",
+          ),
+        );
       }
 
-      const generated = (response.data?.questions ?? [])
-        .map((item) => {
-          const isObject = item && typeof item === "object";
-          return {
-            question: String(
-              isObject ? item.question ?? "" : item ?? "",
-            ).trim(),
-            difficulty: isObject
-              ? item.difficulty || (difficulty === "mixed" ? "medium" : difficulty)
-              : difficulty,
-            topic: isObject ? item.topic || "" : "",
-          };
-        })
-        .filter((item) => item.question.length > 0);
+      const generated = normaliseQuestionsList(
+        response.data?.questions,
+        difficulty,
+      );
 
       if (generated.length === 0) {
         throw new Error(
@@ -182,7 +313,12 @@ export default function MockInterviewPage() {
       });
 
       if (!response?.success) {
-        throw new Error(response?.message || "Failed to evaluate answer.");
+        throw new Error(
+          getUiMessage(
+            response,
+            "Couldn't evaluate your answer. Please try again.",
+          ),
+        );
       }
 
       setEvaluations((prev) => {
@@ -268,45 +404,25 @@ export default function MockInterviewPage() {
   const handleExit = () => {
     resetSession();
     setGenerateError("");
-    setPhase(PHASE.setup);
+    navigate("/interview");
   };
 
   const handleNewSession = () => {
     resetSession();
+    setSource(null);
     setGenerateError("");
     setPhase(PHASE.setup);
   };
 
   /* =========================================================
-     Render
+     Render (no top bar — top-right floating nav + account icon)
      ========================================================= */
   return (
-    <div className="min-h-dvh w-full bg-bg flex flex-col">
-      <header className="sticky top-0 z-30 shrink-0 h-14 sm:h-16 px-3 sm:px-5 flex items-center justify-between gap-3 border-b border-border-default bg-bg/90 backdrop-blur">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-brand-sm shrink-0">
-            <Mic className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-semibold text-forest truncate">
-              Mock Interview
-            </h1>
-            <p className="text-[11px] text-text-light truncate">
-              Voice practice grounded in your document
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => navigate("/chats")}
-          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-border-default bg-bg text-[11px] sm:text-xs font-medium text-text-secondary hover:text-primary hover:border-primary/40 hover:bg-primary-fade transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Back to chats</span>
-          <span className="sm:hidden">Chats</span>
-        </button>
-      </header>
+    <div className="min-h-dvh w-full bg-bg flex flex-col font-mono">
+      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-40 flex items-center gap-3">
+        <FloatingNavButton activeTab="interview" />
+        <AccountMenu />
+      </div>
 
       <main className="flex-1 min-h-0">
         {phase === PHASE.setup && (
@@ -339,7 +455,13 @@ export default function MockInterviewPage() {
             evaluation={currentEvaluation}
             onNext={handleNext}
             onExit={handleExit}
-            tts={{ supported: ttsSupported, speaking, speak, stop: stopSpeaking }}
+            tts={{
+              supported: ttsSupported,
+              speaking,
+              spokenCharIndex,
+              speak,
+              stop: stopSpeaking,
+            }}
             stt={stt}
             voiceError={voiceError}
             onToggleMic={handleToggleMic}
@@ -353,7 +475,7 @@ export default function MockInterviewPage() {
             evaluations={completedEvaluations}
             docName={source?.fileName || "Your document"}
             difficulty={difficulty}
-            onPracticeAgain={handleStart}
+            onPracticeAgain={source?.file ? handleStart : handleNewSession}
             onNewSession={handleNewSession}
             regenerating={generating}
             error={generateError}

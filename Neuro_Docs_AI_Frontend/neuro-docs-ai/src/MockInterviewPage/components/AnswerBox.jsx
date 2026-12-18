@@ -1,4 +1,4 @@
-import { AlertCircle, Loader2, Mic, Send } from "lucide-react";
+import { Mic } from "lucide-react";
 
 export default function AnswerBox({
   answer,
@@ -16,61 +16,63 @@ export default function AnswerBox({
     ? answer.trim().split(/\s+/).length
     : 0;
 
-  const handleKeyDown = (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-      event.preventDefault();
-      if (canSubmit) onSubmit();
-    }
-  };
-
   return (
-    <section className="mt-4 rounded-2xl border border-border-default bg-card shadow-brand-sm p-4 sm:p-6 animate-fade-up">
+    <section className="mt-4 rounded-xl border border-border-default bg-card shadow-card p-5 sm:p-6 animate-fade-up">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-text-primary">Your answer</h2>
-        <span className="text-[11px] text-text-light">
+        <h2 className="text-sm font-bold leading-normal text-text-primary">
+          Your answer
+        </h2>
+        <span className="text-xs font-normal text-text-light tabular-nums">
           {wordCount} {wordCount === 1 ? "word" : "words"}
         </span>
       </div>
 
       {stt.listening && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-primary/25 bg-primary-fade px-3 py-2">
-          <span className="relative flex h-2.5 w-2.5">
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-3 flex items-center gap-2 rounded-lg border border-primary/25 bg-primary-fade px-3 py-2"
+        >
+          <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
             <span className="absolute inline-flex h-full w-full rounded-full bg-primary opacity-60 animate-ping" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
           </span>
-          <p className="text-xs font-medium text-primary">
-            Listening… speak clearly. Tap the mic again to stop.
+          <p className="text-xs font-medium text-brand">
+            Listening… speak clearly. Tap the mic again to stop
           </p>
         </div>
       )}
 
       <textarea
+        name="interviewAnswer"
+        autoComplete="off"
         value={answer}
         onChange={(event) => onChange(event.target.value)}
-        onKeyDown={handleKeyDown}
         onFocus={onStopSpeaking}
         maxLength={5000}
         rows={6}
         disabled={evaluating}
         placeholder="Speak your answer with the mic, or type it here…"
         aria-label="Your answer"
-        className="mt-3 w-full resize-y rounded-xl border border-border-default bg-input px-3.5 py-3 text-base sm:text-sm leading-6 text-text-primary placeholder:text-text-light focus:border-border-focused focus:outline-none focus:ring-4 focus:ring-primary/15 transition disabled:opacity-70"
+        className="chat-input-field mt-3 w-full resize-y rounded-lg border border-border-input bg-input px-3 py-3 font-mono text-base sm:text-sm font-normal leading-normal text-text-primary placeholder:text-text-light focus:border-border-focused focus:ring-2 focus:ring-primary/20 transition-colors duration-150 disabled:opacity-70"
       />
 
-      <div className="mt-1.5 flex items-center justify-between text-[11px] text-text-light">
+      <div className="mt-2 flex items-center justify-between text-xs font-normal text-text-light tabular-nums">
         <span>{answer.length}/5000 characters</span>
-        <span className="hidden sm:inline">Ctrl / ⌘ + Enter to submit</span>
       </div>
 
       {(error || voiceError) && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-xs text-error">
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>{error || voiceError}</span>
+        <div
+          role="alert"
+          aria-live="polite"
+          className="mt-3 rounded-xl border border-[#ef4444]/60 bg-[#991b1b] shadow-card px-4 py-3 text-xs font-medium leading-normal text-white"
+        >
+          {error || voiceError}
         </div>
       )}
 
       <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onToggleMic}
@@ -83,25 +85,25 @@ export default function AnswerBox({
                   : "Answer with your voice"
                 : "Voice input isn't supported in this browser"
             }
-            className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all duration-150 ${
+            className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-[background-color,border-color,color,transform,box-shadow] duration-150 ${
               !stt.supported
                 ? "bg-disabled-bg text-disabled-text cursor-not-allowed"
                 : stt.listening
-                  ? "bg-error text-white shadow-brand-md animate-pulse"
-                  : "bg-primary-fade text-primary border border-primary/30 hover:bg-primary hover:text-white active:scale-95"
+                  ? "bg-error text-white shadow-frap animate-pulse cursor-pointer"
+                  : "bg-primary-fade text-brand border border-primary/30 hover:bg-primary hover:text-white hover:shadow-frap active:scale-[0.97] cursor-pointer"
             }`}
           >
-            <Mic className="w-5 h-5" />
+            <Mic className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
           </button>
-          <div className="leading-tight">
-            <p className="text-xs font-medium text-text-primary">
+          <div className="leading-normal">
+            <p className="text-xs font-bold text-text-primary">
               {!stt.supported
                 ? "Voice input unavailable"
                 : stt.listening
                   ? "Listening…"
                   : "Answer by voice"}
             </p>
-            <p className="text-[11px] text-text-light">
+            <p className="text-xs font-normal text-text-light">
               {!stt.supported
                 ? "Type your answer instead"
                 : stt.listening
@@ -115,23 +117,13 @@ export default function AnswerBox({
           type="button"
           onClick={onSubmit}
           disabled={!canSubmit}
-          className={`sm:ml-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
+          className={`sm:ml-auto inline-flex items-center justify-center px-6 py-2.5 rounded-full text-sm font-medium leading-none transition-[background-color,transform] duration-150 ${
             canSubmit
-              ? "bg-primary hover:bg-primary-dark text-white shadow-brand-sm hover:shadow-brand-md active:scale-[0.98]"
+              ? "bg-primary hover:bg-primary-dark text-white active:scale-[0.97] cursor-pointer"
               : "bg-disabled-bg text-disabled-text cursor-not-allowed"
           }`}
         >
-          {evaluating ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Evaluating…
-            </>
-          ) : (
-            <>
-              <Send className="w-4 h-4" />
-              Submit answer
-            </>
-          )}
+          {evaluating ? "Evaluating…" : "Submit answer"}
         </button>
       </div>
     </section>
